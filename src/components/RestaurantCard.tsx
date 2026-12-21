@@ -15,7 +15,7 @@ export function RestaurantCard({ r, open, deal }: { r: Restaurant; open?: OpenSl
       style={dealt ? ({ "--d": `${Math.min(deal, 7) * 90}ms` } as React.CSSProperties) : undefined}
       className={`group overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-xl ${dealt ? "card-deal" : ""}`}
     >
-      <Link href={`/restaurants/${r.slug}`} className="block">
+      <Link href={`/restaurants/${r.slug}`} data-reveal={r.name} className="block">
         <div className="relative aspect-[16/9] overflow-hidden md:aspect-[4/3]">
           <SafeImage
             src={r.image_url}

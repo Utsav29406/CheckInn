@@ -2,6 +2,7 @@ import { getFestival } from "@/lib/festival";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import { MobileTabBar } from "./MobileTabBar";
+import { PageReveal } from "./PageReveal";
 import { DiwaliDefs, GoldLights } from "./diwali/Art";
 import { DiwaliBanner, PreviewPill } from "./diwali/Chrome";
 
@@ -26,6 +27,7 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
       )}
       <Footer />
       <MobileTabBar />
+      <PageReveal />
       {festival?.preview && <PreviewPill />}
     </>
   );

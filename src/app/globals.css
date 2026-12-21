@@ -425,3 +425,47 @@ html[data-ios-app][data-opening="on"] body { animation: opening-ground 2.35s ste
 }
 /* The soft green pill under the chosen tab. */
 .frosted-pill { background: #dbe9e2; }
+
+/* ---------- Page change on computers (PageReveal): the next page's name, then the page rises in ---------- */
+.page-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 40; /* under the top bar (z-50), which stays put */
+  display: grid;
+  place-items: center;
+  background: var(--color-cream);
+  will-change: opacity;
+}
+.page-reveal span {
+  position: relative;
+  padding-bottom: 0.18em;
+  font: italic 700 clamp(56px, 7.5vw, 112px) / 1.1 var(--font-display);
+  letter-spacing: -0.01em;
+  color: var(--color-brand-600);
+  max-width: 88vw;
+  text-align: center;
+  text-wrap: balance;
+  will-change: transform, opacity;
+}
+.page-reveal span::after {
+  content: "";
+  position: absolute;
+  left: 15%;
+  right: 15%;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--color-gold-400), transparent);
+  transform-origin: center;
+}
+/* In order, never overlapping: the page is covered, the name rises, the line draws; then the name leaves before the cover lifts. */
+.page-reveal-in { animation: reveal-cover 0.22s ease-out both; }
+.page-reveal-in span { animation: reveal-name 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.2s both; }
+.page-reveal-in span::after { animation: reveal-line 0.7s cubic-bezier(0.65, 0, 0.35, 1) 0.35s both; }
+.page-reveal-out { animation: reveal-uncover 0.5s cubic-bezier(0.4, 0, 0.2, 1) 0.22s both; pointer-events: none; }
+.page-reveal-out span { animation: reveal-name-out 0.32s cubic-bezier(0.4, 0, 1, 1) both; }
+@keyframes reveal-cover { from { opacity: 0; } }
+@keyframes reveal-name { from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.96); } }
+@keyframes reveal-line { from { transform: scaleX(0); } }
+@keyframes reveal-uncover { to { opacity: 0; } }
+@keyframes reveal-name-out { to { opacity: 0; transform: translate3d(0, -26px, 0) scale(0.97); } }
