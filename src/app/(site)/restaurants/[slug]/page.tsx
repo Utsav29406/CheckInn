@@ -210,12 +210,34 @@ export default async function RestaurantPage({
           </div>
           </div>
 
-          {r.latitude != null && r.longitude != null && (
-            <section>
+          {/* Computer: how booking works, so the left column doesn't end long before the booking form beside it. */}
+          <section className="hidden md:block">
+            <h2 className="mt-10 font-display text-2xl font-bold">Good to know</h2>
+            <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+              {[
+                { icon: <Check className="h-4 w-4" />, title: "Instant confirmation", text: "Your table is confirmed as soon as you book, with a booking code to show at the restaurant." },
+                { icon: <Ticket className="h-4 w-4" />, title: `${inr(r.booking_fee)} booking fee per guest`, text: "Pay it at the restaurant when you arrive, or online when you book." },
+                { icon: <Clock className="h-4 w-4" />, title: "Free to cancel", text: "Cancel from My bookings any time before your table, unless you've paid the fee online." },
+                { icon: <Star className="h-4 w-4" />, title: "A scratch card every time", text: "Every booking earns a scratch card that can win money off your next table." },
+              ].map((g) => (
+                <li key={g.title} className="flex gap-3 rounded-xl bg-white p-4 ring-1 ring-black/5">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-600">{g.icon}</span>
+                  <span>
+                    <b className="block text-sm">{g.title}</b>
+                    <span className="mt-0.5 block text-sm text-muted">{g.text}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          {/* The map: from the pin when there is one, otherwise from the name and address (computer only, as before on phones). */}
+          {(r.latitude != null && r.longitude != null) || r.address ? (
+            <section className={r.latitude != null && r.longitude != null ? "" : "hidden md:block"}>
               <h2 className="mt-8 font-display text-xl font-bold md:mt-10 md:text-2xl">Location</h2>
               <iframe
                 title={`Map showing ${r.name}`}
-                src={`https://maps.google.com/maps?q=${r.latitude},${r.longitude}&z=16&output=embed`}
+                src={`https://maps.google.com/maps?q=${r.latitude != null && r.longitude != null ? `${r.latitude},${r.longitude}` : encodeURIComponent(`${r.name}, ${r.address}`)}&z=16&output=embed`}
                 loading="lazy"
                 className="mt-4 h-64 w-full rounded-2xl border border-black/5 md:h-80"
               />
@@ -228,7 +250,7 @@ export default async function RestaurantPage({
                 </a>
               </p>
             </section>
-          )}
+          ) : null}
         </div>
 
         <aside className="lg:sticky lg:top-24 lg:self-start">

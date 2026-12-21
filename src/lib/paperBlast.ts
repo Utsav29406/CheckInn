@@ -1,16 +1,27 @@
 /**
  * A party-popper burst of paper confetti from an element: pieces shoot up, then flutter down under gravity. Drawn in a
- * fixed layer on top of the page, so containers that clip their overflow don't cut it off.
+ * layer on top of the whole page, so containers that clip their overflow don't cut it off. The layer scrolls with the
+ * page (not fixed to the screen), so the burst stays at its element when the page moves, and in full-page screenshots.
  */
 const COLOURS = ["#1d6650", "#12493b", "#d6bf8a", "#bb9d5e", "#f6e3a8", "#ffffff", "#e0a43a"];
 
 export function paperBlast(from: Element | null, count = 70) {
   if (!from || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const r = from.getBoundingClientRect();
-  const ox = r.left + r.width / 2;
-  const oy = r.top + r.height / 2;
+  const ox = r.left + window.scrollX + r.width / 2;
+  const oy = r.top + window.scrollY + r.height / 2;
+  const doc = document.documentElement;
   const layer = document.createElement("div");
-  Object.assign(layer.style, { position: "fixed", inset: "0", pointerEvents: "none", zIndex: "80", overflow: "hidden" });
+  Object.assign(layer.style, {
+    position: "absolute",
+    left: "0",
+    top: "0",
+    width: `${doc.scrollWidth}px`,
+    height: `${doc.scrollHeight}px`,
+    pointerEvents: "none",
+    zIndex: "80",
+    overflow: "hidden",
+  });
   document.body.appendChild(layer);
 
   const pieces = Array.from({ length: count }, (_, i) => {

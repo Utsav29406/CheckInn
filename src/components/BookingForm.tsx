@@ -307,7 +307,7 @@ export function BookingForm({ restaurant, slots, dates, memberExtra, user, coupo
             </p>
             <p className="mt-0.5 text-xs text-muted">
               {inr(restaurant.fee)} × {guestLabel}
-              {toPay > 0 && ` · ${payNow ? "paid now to confirm your table" : "paid at the restaurant"} · non-refundable`}
+              {toPay > 0 && ` · ${payNow ? "paid now to confirm your table · non-refundable" : "paid at the restaurant"}`}
             </p>
             {coupon && <AppliedOffer fee={fee} offers={eligible} applied={coupon} onPick={setPicked} />}
             <input type="hidden" name="coupon" value={coupon?.code ?? ""} />
