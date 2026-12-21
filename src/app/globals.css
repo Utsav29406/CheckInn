@@ -1,0 +1,427 @@
+@import "tailwindcss";
+
+/* Phone designs per platform: <html data-os> is set by lib/platform before the page paints. */
+@custom-variant ios (&:where([data-os="ios"] *));
+@custom-variant android (&:where([data-os="android"] *));
+
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-playfair), Georgia, serif;
+}
+
+@theme {
+  /* Emerald & champagne */
+  --color-cream: #faf8f3;
+  --color-sand: #efeadf;
+  --color-ink: #121614;
+  --color-muted: #646a66;
+  --color-brand-50: #edf4f1;
+  --color-brand-100: #d3e4dd;
+  --color-brand-500: #1d6650;
+  --color-brand-600: #12493b;
+  --color-brand-700: #0b372c;
+  --color-brand-900: #061f19;
+  --color-gold-300: #e9dcb8;
+  --color-gold-400: #d6bf8a;
+  --color-gold-500: #bb9d5e;
+  --color-gold-600: #957a42;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  background: var(--color-cream);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* On phones, body text uses the phone's own font: San Francisco on iPhones, Roboto on Android. Headings keep Playfair. */
+@media (max-width: 767px) {
+  html[data-os="ios"] { --font-inter: -apple-system, "SF Pro Text", system-ui; }
+  html[data-os="android"] { --font-inter: Roboto, system-ui; }
+}
+
+::selection {
+  background: var(--color-gold-300);
+  color: var(--color-ink);
+}
+
+/* ---------- Animated logo ---------- */
+.logo-lid {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  animation: logo-lid 5s ease-in-out infinite;
+}
+.logo-steam path {
+  opacity: 0;
+  animation: logo-steam 2.6s ease-out infinite;
+}
+.logo-steam path:nth-child(2) { animation-delay: 0.5s; }
+.logo-steam path:nth-child(3) { animation-delay: 1s; }
+.logo-check {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: logo-check 5s ease-in-out infinite;
+}
+.logo-mark:hover .logo-lid { animation-duration: 1.2s; }
+
+@keyframes logo-lid {
+  0%, 55%, 100% { transform: translateY(0) rotate(0deg); }
+  65%, 85% { transform: translate(-1px, -8px) rotate(-18deg); }
+}
+@keyframes logo-steam {
+  0% { opacity: 0; transform: translateY(3px); }
+  35% { opacity: 0.9; }
+  100% { opacity: 0; transform: translateY(-7px); }
+}
+@keyframes logo-check {
+  0%, 60% { stroke-dashoffset: 24; }
+  72%, 92% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: 24; }
+}
+
+/* ---------- Scroll reveal ---------- */
+.reveal {
+  opacity: 0;
+  transform: translateY(24px);
+  transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.reveal.in-view {
+  opacity: 1;
+  transform: none;
+}
+/* Phones show sections straight away: fading in made every page feel slow to open there. */
+@media (max-width: 767px) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+}
+
+/* ---------- Misc ---------- */
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+.animate-float { animation: float 6s ease-in-out infinite; }
+
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+.animate-marquee { animation: marquee 40s linear infinite; }
+
+@keyframes ken-burns {
+  from { transform: scale(1.05); }
+  to { transform: scale(1.15); }
+}
+.animate-ken-burns { animation: ken-burns 20s ease-in-out infinite alternate; }
+
+.text-gradient-gold {
+  background: linear-gradient(100deg, var(--color-gold-300), var(--color-gold-500) 50%, var(--color-gold-300));
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 6s linear infinite;
+}
+@keyframes shimmer {
+  to { background-position: 200% center; }
+}
+
+/* ---------- Diwali theme ---------- */
+@keyframes diya-flicker {
+  0%, 100% { transform: scale(1, 1) skewX(0deg); }
+  25% { transform: scale(0.94, 1.07) skewX(2deg); }
+  50% { transform: scale(1.04, 0.95) skewX(-2deg); }
+  75% { transform: scale(0.97, 1.04) skewX(1deg); }
+}
+.diya-flame {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: diya-flicker 1.7s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+.twinkle { animation: twinkle 2.4s ease-in-out infinite; }
+@keyframes sparkle {
+  0%, 100% { transform: scale(0.4) rotate(0deg); opacity: 0.2; }
+  50% { transform: scale(1) rotate(45deg); opacity: 1; }
+}
+.sparkle { transform-box: fill-box; transform-origin: center; animation: sparkle 3.2s ease-in-out infinite; }
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+.animate-spin-slow { animation: spin-slow 180s linear infinite; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+/* ---------- Opening animation (once per visit, see OpeningAnimation.tsx): "the table is set" ----------
+   Only transform and opacity animate, on HTML boxes (each piece is its own element), so the compositor runs it all:
+   nothing re-lays out, and it doesn't freeze while the page's scripts load.
+   The plate is on screen from the very first frame (no fade-in), in the same place as on the iPhone launch images
+   (public/splash), so opening the app goes launch image → plate → animation with no blank screen in between.
+   Timeline: plate settles 0.1s · cutlery 0.45s · tick 0.75s · name 1.0s · flood 1.85s · cover fades 2.35s.
+   iPhones (iOS 26) colour the strip behind the clock from the page's background and from fixed elements at the top,
+   chosen as the app opens and kept until it's reopened. The cover sits at the top of the page (absolute, one screen
+   tall, scrolling locked while it shows) instead of being fixed, so the strip stays cream throughout and never green
+   over the page. The installed iPhone app has no strip: the page runs up behind the clock (layout.tsx), so the opening
+   fills the whole screen. */
+.opening {
+  position: absolute; top: 0; left: 0; width: 100%; height: 100vh; height: 100svh;
+  z-index: 100; display: grid; place-items: center; overflow: hidden; cursor: pointer;
+  background: radial-gradient(120% 80% at 50% 42%, #0d4536 0%, var(--color-brand-900) 68%);
+  animation: opening-reveal 0.25s ease 2.35s both;
+}
+html[data-opening="off"] .opening { display: none; }
+html[data-opening="on"] { overflow: hidden; }
+/* Installed iPhone app: the page runs behind the clock and home bar, and there 100svh falls short of the screen, so the
+   cover takes the largest full-screen height; the page is dark green under it while it plays, so the band iOS draws
+   behind the clock is green too, and turns cream once the plate has flooded the screen cream (2.35s). */
+html[data-ios-app] .opening { height: max(100svh, 100lvh, 100vh, 100%); }
+html[data-ios-app][data-opening="on"] body { animation: opening-ground 2.35s steps(1, end) both; }
+@keyframes opening-ground { from { background: var(--color-brand-900); } to { background: var(--color-cream); } }
+.opening-skip { animation: opening-reveal 0.25s ease-out both; }
+.opening-mark, .opening-text { position: relative; display: grid; justify-items: center; }
+.opening-setting, .opening-plate, .opening-cut, .opening-wipe, .opening-word span, .opening-tag, .opening-flood, .opening-glow {
+  will-change: transform, opacity;
+}
+/* A warm pool of light on the table. */
+.opening-glow {
+  position: absolute; left: 50%; top: 50%; width: 320px; height: 320px; margin: -210px 0 0 -160px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(214, 191, 138, 0.26), transparent 65%);
+  animation: opening-fade-in 0.8s ease 0.4s both;
+}
+.opening-setting { position: relative; width: 120px; height: 120px; }
+.opening-plate {
+  position: absolute; inset: 0; border-radius: 50%; overflow: hidden; background: var(--color-cream);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), inset 0 0 0 9px #efe8d8, inset 0 0 0 10.5px var(--color-gold-400);
+  animation:
+    opening-present 0.6s cubic-bezier(0.3, 0.7, 0.3, 1) 0.1s both,
+    opening-swell 0.5s cubic-bezier(0.7, 0, 0.3, 1) 1.85s forwards,
+    opening-leave 0.2s ease 2.15s forwards;
+}
+.opening-tick { position: absolute; inset: 0; width: 100%; height: 100%; }
+.opening-tick path {
+  fill: none; stroke: var(--color-brand-500); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round;
+}
+/* A plate-coloured strip over the tick shrinks away to the right, so the tick appears left to right as if drawn. */
+.opening-wipe {
+  position: absolute; top: 25%; bottom: 25%; left: 28%; width: 46%; background: var(--color-cream);
+  transform-origin: 100% 50%; animation: opening-wipe 0.4s cubic-bezier(0.3, 0.7, 0.2, 1) 0.75s both;
+}
+.opening-cut { position: absolute; top: 50%; width: 22px; height: 110px; margin-top: -55px; overflow: visible; }
+.opening-cut path { fill: none; stroke: var(--color-gold-300); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; }
+.opening-knife path { fill: var(--color-gold-300); }
+.opening-fork { left: -36px; --from: -40px; }
+.opening-knife { right: -36px; --from: 40px; }
+.opening-cut { animation: opening-slide 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.45s both, opening-leave 0.25s ease 1.75s forwards; }
+.opening-text { margin-top: 22px; animation: opening-leave 0.25s ease 1.75s forwards; }
+.opening-word { margin: 0; display: flex; font-size: 2.4rem; font-weight: 700; line-height: 1; color: #fff; }
+.opening-word span {
+  display: inline-block; animation: opening-letter 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation-delay: calc(1s + var(--i) * 45ms);
+}
+.opening-word .opening-inn { font-style: italic; color: var(--color-gold-400); }
+.opening-tag {
+  margin: 12px 0 0; font-size: 0.7rem; font-weight: 600; letter-spacing: 0.26em; text-transform: uppercase;
+  color: var(--color-gold-300); animation: opening-fade-in 0.5s ease-out 1.45s both;
+}
+/* The plate becomes the page: a cream disc drawn at full size (so it stays crisp), scaled up from behind the plate;
+   the plate itself fades into it, so the cover fades from plain cream onto the page. */
+.opening-flood {
+  position: absolute; left: 50%; top: 50%; width: 220vmax; height: 220vmax; margin: -110vmax 0 0 -110vmax;
+  border-radius: 50%; background: var(--color-cream); opacity: 0;
+  animation: opening-flood 0.6s cubic-bezier(0.7, 0, 0.3, 1) 1.85s both;
+}
+/* The flood grows from the plate's centre, which sits above the middle of the screen (the name is below it). */
+.opening-flood { top: calc(50% - 42px); }
+@media (min-width: 768px) {
+  .opening-setting { width: 140px; height: 140px; }
+  .opening-cut { height: 128px; margin-top: -64px; width: 26px; }
+  .opening-fork { left: -42px; } .opening-knife { right: -42px; }
+  .opening-word { font-size: 3.25rem; }
+  .opening-tag { font-size: 0.8rem; }
+  .opening-flood { top: calc(50% - 50px); }
+}
+@keyframes opening-present { 45% { transform: scale(1.08); } }
+@keyframes opening-swell { to { transform: scale(1.4); } }
+@keyframes opening-wipe { to { transform: scaleX(0); } }
+@keyframes opening-slide { from { opacity: 0; transform: translateX(var(--from)); } }
+@keyframes opening-leave { to { opacity: 0; } }
+@keyframes opening-letter { from { opacity: 0; transform: translateY(16px); } }
+@keyframes opening-fade-in { from { opacity: 0; } }
+@keyframes opening-flood {
+  0% { opacity: 0; transform: scale(0.02); }
+  1% { opacity: 1; }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes opening-reveal { to { opacity: 0; visibility: hidden; pointer-events: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .reveal { opacity: 1; transform: none; }
+  .logo-check { stroke-dashoffset: 0; }
+  .opening { display: none; }
+}
+
+/* ---------- Sign in / sign up entrance ---------- */
+.auth-pane[data-enter] .auth-f {
+  animation: auth-in-side 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 70ms + var(--base, 80ms));
+}
+.auth-signup[data-enter] .auth-f { animation-name: auth-in-rise; animation-duration: 0.7s; }
+@keyframes auth-in-side {
+  from { opacity: 0; transform: translateX(28px); }
+}
+@keyframes auth-in-rise {
+  from { opacity: 0; transform: translateY(18px); filter: blur(6px); }
+}
+
+/* ---------- Welcome pop-up after signing in ---------- */
+.welcome-toast-wrap { padding-top: calc(env(safe-area-inset-top, 0px) + 14px); }
+.welcome-toast { animation: welcome-in 0.7s cubic-bezier(0.18, 1.25, 0.4, 1) both; }
+.welcome-toast.is-leaving { animation: welcome-out 0.35s ease-in both; }
+.welcome-avatar { animation: welcome-pop 0.55s cubic-bezier(0.3, 1.6, 0.5, 1) 0.2s both; }
+.welcome-tick { animation: welcome-pop 0.45s cubic-bezier(0.3, 1.8, 0.5, 1) 0.55s both; }
+.welcome-tick-path { stroke-dasharray: 12; stroke-dashoffset: 12; animation: welcome-draw 0.35s ease-out 0.8s forwards; }
+.welcome-title { animation: welcome-rise 0.5s ease-out 0.3s both; }
+.welcome-line { animation: welcome-rise 0.5s ease-out 0.42s both; }
+.welcome-shine {
+  background: linear-gradient(105deg, transparent 35%, rgb(233 220 184 / 0.22) 50%, transparent 65%);
+  transform: translateX(-100%);
+  animation: welcome-shine 1.1s ease-in-out 0.6s forwards;
+}
+.welcome-timer { animation: welcome-timer linear both; }
+@keyframes welcome-in { from { opacity: 0; transform: translateY(-120%) scale(0.92); } }
+@keyframes welcome-out { to { opacity: 0; transform: translateY(-60%) scale(0.95); } }
+@keyframes welcome-pop { from { opacity: 0; transform: scale(0.3); } }
+@keyframes welcome-rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes welcome-draw { to { stroke-dashoffset: 0; } }
+@keyframes welcome-shine { to { transform: translateX(100%); } }
+@keyframes welcome-timer { to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .welcome-tick-path { stroke-dashoffset: 0; }
+}
+
+/* ---------- CheckInn Pay window ---------- */
+.cpay-backdrop { animation: opening-fade-in 0.2s ease-out both; }
+.cpay-panel { animation: cpay-in 0.25s cubic-bezier(0.2, 0.8, 0.3, 1) both; }
+.cpay-success { animation: welcome-pop 0.45s cubic-bezier(0.3, 1.6, 0.5, 1) both; }
+@keyframes cpay-in { from { opacity: 0; transform: translateY(30px) scale(0.98); } }
+
+/* ---------- Install the app (phones) ---------- */
+.install-card { animation: install-drop 0.35s ease-out both; }
+@keyframes install-drop { from { opacity: 0; transform: translateY(-16px); } }
+
+/* Phone "Book a table" bar: rises into place as the tab bar sinks away (MobileTabBar). */
+.bar-rise { animation: bar-rise 0.5s 0.12s cubic-bezier(.2,.8,.2,1) backwards; }
+@keyframes bar-rise { from { opacity: 0; translate: 0 calc(100% + 1rem); } }
+@media (prefers-reduced-motion: reduce) { .bar-rise { animation: none; } }
+
+/* ---------- Sign-in code (CodeForm, /verify) ---------- */
+.otp-env { animation: otp-pop 0.55s cubic-bezier(.34,1.56,.64,1) both; }
+.otp-flap { transform-origin: top; clip-path: polygon(0 0, 100% 0, 50% 100%); border-radius: 1rem 1rem 0 0; animation: otp-flap 0.5s 0.45s cubic-bezier(.2,.8,.2,1) both; }
+.otp-letter { animation: otp-letter 0.6s 0.7s cubic-bezier(.2,.8,.2,1) both; }
+.otp-badge { animation: otp-pop 0.45s 1.1s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes otp-pop { from { opacity: 0; transform: scale(0.4); } }
+@keyframes otp-flap { to { transform: rotateX(180deg); background: var(--color-brand-700); } }
+@keyframes otp-letter { from { transform: translateY(14px); } to { transform: translateY(-18px); } }
+
+.otp-box {
+  display: grid; place-items: center; height: 3.6rem; border-radius: 0.9rem; background: #fff;
+  border: 1.5px solid rgb(0 0 0 / 0.1); color: var(--color-ink);
+  font: 600 1.6rem/1 ui-monospace, "SF Mono", Menlo, monospace;
+  transition: border-color .2s, background-color .3s, box-shadow .2s;
+  animation: otp-box-in 0.5s cubic-bezier(.34,1.56,.64,1) both; animation-delay: calc(var(--i) * 60ms + 250ms);
+}
+.otp-box.is-on { border-color: var(--color-brand-500); box-shadow: 0 0 0 4px rgb(29 102 80 / 0.13); }
+.otp-box.is-on:empty::after { content: ""; width: 2px; height: 1.6rem; background: var(--color-brand-500); animation: otp-blink 1s steps(1) infinite; }
+.otp-digit { display: inline-block; animation: otp-digit 0.35s cubic-bezier(.34,1.56,.64,1) both; }
+.otp-boxes.is-bad { animation: otp-shake 0.45s cubic-bezier(.36,.07,.19,.97); }
+.otp-boxes.is-bad .otp-box { border-color: #c0392b; background: #fdf1ef; }
+.otp-boxes.is-good .otp-box { border-color: var(--color-brand-500); background: var(--color-brand-50); animation: otp-wave 0.5s cubic-bezier(.34,1.56,.64,1) both; animation-delay: calc(var(--i) * 60ms); }
+@keyframes otp-box-in { from { opacity: 0; transform: translateY(12px) scale(0.7); } }
+@keyframes otp-blink { 50% { opacity: 0; } }
+@keyframes otp-digit { from { opacity: 0; transform: translateY(10px) scale(0.4); } }
+@keyframes otp-shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+@keyframes otp-wave { 50% { transform: translateY(-8px); } }
+
+.otp-done { animation: opening-fade-in 0.25s ease-out both; }
+.otp-disc { transform-box: fill-box; transform-origin: center; animation: otp-pop 0.5s cubic-bezier(.34,1.56,.64,1) both; }
+.otp-tick { stroke-dasharray: 60; stroke-dashoffset: 60; animation: otp-draw 0.45s 0.35s cubic-bezier(.2,.8,.2,1) forwards; }
+.otp-halo { animation: otp-halo 0.9s 0.25s cubic-bezier(.2,.8,.2,1) both; }
+.otp-spark { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; animation: otp-spark 0.8s 0.3s cubic-bezier(.2,.8,.2,1) both; }
+.otp-rise { animation: auth-in-rise 0.5s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes otp-draw { to { stroke-dashoffset: 0; } }
+@keyframes otp-halo { from { opacity: 0.9; transform: scale(0.7); } to { opacity: 0; transform: scale(1.7); } }
+@keyframes otp-spark {
+  from { opacity: 1; transform: rotate(var(--a)) translateY(0) scale(1); }
+  to { opacity: 0; transform: rotate(var(--a)) translateY(-78px) scale(0.3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .otp-box, .otp-boxes.is-good .otp-box, .otp-env, .otp-flap, .otp-letter, .otp-badge { animation-delay: 0s; }
+  .otp-tick { stroke-dashoffset: 0; }
+  .otp-spark, .otp-halo { display: none; }
+}
+
+/* ---------- Restaurant list (RestaurantCard `deal`, ListSkeleton) ---------- */
+.card-deal { animation: card-deal 0.65s cubic-bezier(.2,.9,.25,1.12) both; animation-delay: var(--d); }
+@keyframes card-deal { from { opacity: 0; transform: translateX(60vw) rotate(8deg); } }
+.cloche-lid { animation: cloche-lift 0.75s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--d) + 0.6s); }
+@keyframes cloche-lift {
+  25% { transform: translateY(-5px) rotate(-4deg); }
+  to { transform: translateY(-140%) rotate(-24deg); opacity: 0; visibility: hidden; }
+}
+.cloche-steam i { width: 3px; height: 18px; border-radius: 3px; background: rgb(255 255 255 / 0.9); opacity: 0; animation: cloche-steam 1.4s ease-out 2 both; animation-delay: calc(var(--d) + 0.95s + var(--k)); }
+@keyframes cloche-steam { 20% { opacity: 0.9; } to { opacity: 0; transform: translateY(-24px) scaleY(1.4) skewX(-12deg); } }
+.dome-loader { animation: dome-bob 0.9s ease-in-out infinite alternate; }
+.dome-steam { animation: cloche-steam 1.2s ease-out infinite; }
+@keyframes dome-bob { to { transform: translateY(-8px) rotate(-3deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .card-deal { animation: none; }
+  .cloche-lid, .cloche-steam { display: none; }
+}
+
+/* ---------- Booking confirmed (/bookings/CODE?new=1) ---------- */
+.bk-rise { animation: bk-rise 0.7s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes bk-rise { from { opacity: 0; transform: translateY(40px) scale(0.94); } }
+.bk-up { animation: auth-in-rise 0.5s cubic-bezier(.2,.8,.2,1) both; }
+.bk-glow::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle at 50% 30%, rgb(214 191 138 / 0.35), transparent 60%); animation: bk-glow 1.2s 0.3s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes bk-glow { from { opacity: 0; transform: scale(0.4); } }
+.bk-ring { fill: none; stroke: var(--color-gold-300); stroke-width: 2.2; stroke-dasharray: 64; stroke-dashoffset: 64; animation: otp-draw 0.6s 0.35s cubic-bezier(.2,.8,.2,1) forwards; }
+.bk-tick { fill: none; stroke: var(--color-gold-300); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 12; stroke-dashoffset: 12; animation: otp-draw 0.35s 0.85s cubic-bezier(.2,.8,.2,1) forwards; }
+.bk-spark { position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: var(--color-gold-400); animation: otp-spark 0.8s 0.9s cubic-bezier(.2,.8,.2,1) both; }
+.bk-twinkle { position: absolute; width: 6px; height: 6px; border-radius: 50%; background: var(--color-gold-300); opacity: 0; animation: bk-twinkle 1.6s ease-out both; }
+@keyframes bk-twinkle { 30% { opacity: 1; transform: scale(1.3); } to { opacity: 0; transform: translateY(-14px) scale(0.4); } }
+.bk-flip { animation: bk-flip 0.45s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes bk-flip { from { opacity: 0; transform: rotateX(-90deg) translateY(-6px); } }
+.bk-tear::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; border-bottom: 2px dashed rgb(0 0 0 / 0.1); transform-origin: left; animation: bk-tear 0.6s 1.1s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes bk-tear { from { transform: scaleX(0); } }
+.bk-row { animation: bk-row 0.5s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes bk-row { from { opacity: 0; transform: translateX(-16px); } }
+.bk-wiggle { animation: bk-wiggle 1.2s 2.6s ease-in-out both; }
+@keyframes bk-wiggle { 20% { transform: rotate(-12deg) scale(1.1); } 40% { transform: rotate(10deg) scale(1.1); } 60% { transform: rotate(-6deg); } 80% { transform: rotate(3deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .bk-rise, .bk-up, .bk-row, .bk-flip, .bk-tear::after, .bk-glow::before, .bk-wiggle { animation: none; }
+  .bk-ring, .bk-tick { animation: none; stroke-dashoffset: 0; }
+  .bk-spark, .bk-twinkle { display: none; }
+}
+
+/* Frosted white glass for the floating bars on phones (tab bar and Book bar): nearly solid white over a deep blur, with
+   a hairline edge and a soft shadow. Kept close to opaque so even white text on the dark green Club card doesn't show
+   through. */
+.frosted-glass {
+  background: rgba(255, 255, 255, 0.96);
+  -webkit-backdrop-filter: blur(30px) saturate(1.9);
+  backdrop-filter: blur(30px) saturate(1.9);
+  box-shadow: 0 0 0 0.5px rgba(6, 31, 25, 0.1), 0 2px 6px rgba(6, 31, 25, 0.06), 0 16px 36px -12px rgba(6, 31, 25, 0.32);
+}
+/* The soft green pill under the chosen tab. */
+.frosted-pill { background: #dbe9e2; }
