@@ -9,7 +9,6 @@ const LINKS = [
   { href: "/restaurants", label: "Restaurants" },
   { href: "/offers", label: "Offers" },
   { href: "/membership", label: "CheckInn Club" },
-  { href: "/partner", label: "For Restaurants" },
   { href: "/bookings", label: "My Bookings" },
 ];
 
