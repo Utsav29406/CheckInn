@@ -469,3 +469,5 @@ html[data-ios-app][data-opening="on"] body { animation: opening-ground 2.35s ste
 @keyframes reveal-line { from { transform: scaleX(0); } }
 @keyframes reveal-uncover { to { opacity: 0; } }
 @keyframes reveal-name-out { to { opacity: 0; transform: translate3d(0, -26px, 0) scale(0.97); } }
+/* Home page (no name): the cover lifts straight away. */
+.page-reveal-out:empty { animation-delay: 0s; }

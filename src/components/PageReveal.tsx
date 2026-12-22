@@ -3,9 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
-/** Names shown when moving to each page. A link can name its own page with data-reveal (restaurant cards use the restaurant's name). */
+/**
+ * Names shown when moving to each page. A link can name its own page with data-reveal (restaurant cards use the restaurant's name).
+ * An empty name (the home page) means a plain, quicker fade with no name.
+ */
 const NAMES: Record<string, string> = {
-  "/": "CheckInn",
+  "/": "",
   "/restaurants": "Restaurants",
   "/offers": "Offers",
   "/membership": "CheckInn Club",
@@ -16,8 +19,9 @@ const NAMES: Record<string, string> = {
   "/signup": "Join free",
 };
 
-/** How long the name stays on screen at least, so it reads as a moment rather than a flicker. */
+/** How long the name stays on screen at least, so it reads as a moment rather than a flicker. A plain fade needs only the cover. */
 const HOLD = 1000;
+const HOLD_PLAIN = 320;
 /** If the next page is slow, the cover lifts anyway after this long. */
 const GIVE_UP = 8000;
 
@@ -44,7 +48,7 @@ export function PageReveal() {
       const url = new URL(a.href, location.href);
       if (url.origin !== location.origin || url.pathname === location.pathname || url.pathname.startsWith("/admin") || url.pathname.startsWith("/api")) return;
       const label = a.dataset.reveal || NAMES[url.pathname];
-      if (!label) return;
+      if (label === undefined) return;
       // Take over from the link: cover the page and show the name first, then move.
       e.preventDefault();
       e.stopPropagation();
@@ -65,16 +69,16 @@ export function PageReveal() {
   // The new page has arrived: once the name has had its moment, lift the cover and let the page rise in.
   useEffect(() => {
     if (phase !== "in" || pathname === from.current) return;
-    const wait = Math.max(0, HOLD - (performance.now() - started.current));
+    const wait = Math.max(0, (name ? HOLD : HOLD_PLAIN) - (performance.now() - started.current));
     const t = window.setTimeout(() => {
       setPhase("out");
       document.querySelector("main")?.animate(
         [{ opacity: 0, transform: "translate3d(0,28px,0)" }, { opacity: 1, transform: "none" }],
-        { duration: 850, delay: 220, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" },
+        { duration: 850, delay: name ? 220 : 0, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" },
       );
     }, wait);
     timers.current.push(t);
-  }, [pathname, phase]);
+  }, [pathname, phase, name]);
 
   useEffect(() => {
     if (phase !== "out") return;
@@ -87,10 +91,10 @@ export function PageReveal() {
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
-  if (!name || !phase) return null;
+  if (name === null || !phase) return null;
   return (
     <div className={`page-reveal page-reveal-${phase}`} aria-hidden="true">
-      <span>{name}</span>
+      {name && <span>{name}</span>}
     </div>
   );
 }
