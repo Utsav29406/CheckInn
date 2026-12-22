@@ -463,7 +463,7 @@ Colours are defined as Tailwind theme tokens in `src/app/globals.css`:
 
 ## Festival themes
 
-`lib/festival.ts` holds dated festival themes (currently Diwali). An admin switch in **Offers** turns a theme on for
+`lib/festival.ts` holds dated festival themes (Recently we have do it on Diwali). An admin switch in **Offers** turns a theme on for
 everyone until its end date. `/api/preview` sets a cookie so one browser can see a theme before it goes live. While a
 theme is on, the site shows its banner and art, and scratch cards use the festival prizes.
 
