@@ -9,7 +9,6 @@ const LINKS = [
   { href: "/restaurants", label: "Restaurants" },
   { href: "/offers", label: "Offers" },
   { href: "/membership", label: "CheckInn Club" },
-  { href: "/bookings", label: "My Bookings" },
 ];
 
 /** festive: string lights hang under the bar while the Diwali theme is on. */
