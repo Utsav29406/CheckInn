@@ -29,6 +29,9 @@
 
 html {
   scroll-behavior: smooth;
+  /* Keep the scrollbar's space even on short pages, so the page never jumps sideways when a page change (or a loading
+     screen) makes it shorter or taller than the window. Phones use overlay scrollbars, so nothing changes there. */
+  scrollbar-gutter: stable;
 }
 
 body {
