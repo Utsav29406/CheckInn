@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CalendarDays, Compass, House, UserRound } from "lucide-react";
@@ -17,7 +17,9 @@ const EASE = "[transition-timing-function:cubic-bezier(.2,.8,.2,1)]";
 /**
  * Phone-only floating bottom navigation. A pill slides to the tapped tab straight away, before the page has loaded.
  * On restaurant pages the bar sinks away and the "Book a table" bar (BookingPanel) rises in its place.
- * Android: a Material bar floating above the bottom edge, pill behind the icon. iPhone: a capsule, pill behind the whole tab. Both are frosted white glass (globals.css), with a soft green pill under the chosen tab.
+ * Android: a Material bar floating above the bottom edge in frosted white glass, a soft green pill behind the icon.
+ * iPhone: a clear liquid-glass capsule (.tab-glass in globals.css) with a glass droplet behind the whole tab, which
+ * stretches like liquid as it moves to another tab and swells while a finger is on a tab.
  */
 export function MobileTabBar() {
   const pathname = usePathname();
@@ -26,6 +28,33 @@ export function MobileTabBar() {
   const hidden = /^\/restaurants\/[^/]+$/.test(pathname);
   const current = TABS.findIndex((t) => t.match(pathname));
   const index = tapped && tapped.from === pathname ? tapped.index : current;
+  const [pressed, setPressed] = useState(false);
+  const drop = useRef<HTMLSpanElement>(null);
+  const last = useRef(index);
+
+  // iPhone: the droplet stretches along its path, then wobbles to rest (further moves stretch more).
+  useEffect(() => {
+    const from = last.current;
+    last.current = index;
+    if (from < 0 || index < 0 || from === index || document.documentElement.dataset.os !== "ios") return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const stretch = 1 + 0.18 * Math.min(Math.abs(index - from), 2);
+    drop.current?.animate(
+      [{ transform: "scale(1,1)" }, { transform: `scale(${stretch},.84)`, offset: 0.35 }, { transform: "scale(.95,1.06)", offset: 0.7 }, { transform: "scale(1,1)" }],
+      { duration: 600, easing: "ease-out" },
+    );
+  }, [index]);
+
+  useEffect(() => {
+    if (!pressed) return;
+    const up = () => setPressed(false);
+    addEventListener("pointerup", up);
+    addEventListener("pointercancel", up);
+    return () => {
+      removeEventListener("pointerup", up);
+      removeEventListener("pointercancel", up);
+    };
+  }, [pressed]);
 
   return (
     <div
@@ -35,7 +64,7 @@ export function MobileTabBar() {
     >
       <nav
         className={[
-          "pointer-events-auto relative mx-3 mb-[calc(1rem+env(safe-area-inset-bottom))] grid h-18 grid-cols-4 rounded-[28px] frosted-glass",
+          "pointer-events-auto relative mx-3 mb-[calc(1rem+env(safe-area-inset-bottom))] grid h-18 grid-cols-4 rounded-[28px] frosted-glass tab-glass",
           "ios:mx-5 ios:mb-[calc(1.5rem+env(safe-area-inset-bottom))] ios:h-16 ios:rounded-full ios:p-1",
         ].join(" ")}
       >
@@ -46,7 +75,11 @@ export function MobileTabBar() {
               className={`absolute inset-0 transition-transform duration-500 motion-reduce:transition-none ${EASE}`}
               style={{ transform: `translateX(${index * 100}%)` }}
             >
-              <span className="absolute top-2.5 left-1/2 h-8 w-14 -translate-x-1/2 frosted-pill rounded-full ios:inset-0 ios:top-0 ios:left-0 ios:h-auto ios:w-auto ios:translate-x-0" />
+              <span
+                ref={drop}
+                data-press={pressed || undefined}
+                className="absolute top-2.5 left-1/2 h-8 w-14 -translate-x-1/2 frosted-pill tab-drop rounded-full ios:inset-0 ios:top-0 ios:left-0 ios:h-auto ios:w-auto ios:translate-x-0"
+              />
             </span>
           </span>
         )}
@@ -57,6 +90,8 @@ export function MobileTabBar() {
               key={href}
               href={href}
               onClick={() => setTapped({ from: pathname, index: i })}
+              onPointerDown={() => setPressed(true)}
+              data-on={active || undefined}
               aria-current={i === current ? "page" : undefined}
               className={[
                 "relative flex flex-col items-center justify-center gap-1 pt-0.5 text-xs transition-colors duration-300 active:scale-95 motion-reduce:transition-none",
