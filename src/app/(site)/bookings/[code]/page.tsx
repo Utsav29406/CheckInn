@@ -9,6 +9,11 @@ import { canCancel, feeLabel } from "@/lib/constants";
 import { getBookingScratchCard } from "@/lib/offers";
 import { getFestival } from "@/lib/festival";
 import { ScratchCard } from "@/components/ScratchCard";
+import { PrintedInvoice, type InvoiceLine } from "@/components/PrintedInvoice";
+import QRCode from "qrcode";
+import { inr } from "@/lib/constants";
+import { invoiceNumber } from "@/lib/invoice";
+import { siteUrl } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Booking | CheckInn" };
@@ -29,8 +34,9 @@ export default async function BookingPage({
   const unpaid = b.status === "pending" || (b.status === "cancelled" && b.payment_status === "pending");
   const rejected = b.payment_status === "rejected";
   const cancelled = b.status !== "confirmed";
-  // Straight after booking: the card rises, the gold check draws itself, the code flips in and the details follow.
-  const party = fresh === "1" && !cancelled;
+  // Straight after booking, the invoice prints out of a slot first (PrintedInvoice); the page itself then shows plainly.
+  const printed = fresh === "1" && !cancelled;
+  const party = false;
   const at = (s: number): React.CSSProperties | undefined => (party ? { animationDelay: `${s}s` } : undefined);
   const up = party ? "bk-up" : "";
   const fee = feeLabel(b);
@@ -40,8 +46,17 @@ export default async function BookingPage({
     getFestival(),
   ]);
 
+  const owner = Boolean(user && b.user_id === user.id);
+  const invoice = printed ? await printedInvoice(b, card ? "card" : owner && b.amount > 0 && b.payment_status === "due" ? "waiting" : null) : null;
+
   return (
     <div className="mx-auto max-w-xl px-4 py-14 sm:px-6">
+      {invoice && (
+        <PrintedInvoice
+          {...invoice}
+          scratch={card ? <ScratchCard id={card.id} initial={card.reveal} used={card.used} festive={Boolean(festival)} /> : undefined}
+        />
+      )}
       <div className={`overflow-hidden rounded-3xl bg-white shadow-xl ring-1 ring-black/5 ${party ? "bk-rise" : ""}`}>
         <div className={`relative overflow-hidden px-8 py-10 text-center text-white ${cancelled ? "bg-ink/80" : "bg-brand-600"} ${party ? "bk-glow" : ""}`}>
           {party && (
@@ -144,7 +159,7 @@ export default async function BookingPage({
           <p className="text-xs font-semibold uppercase tracking-widest text-gold-600">{festival ? "Diwali shagun from CheckInn" : "A thank-you from CheckInn"}</p>
           <h2 className="mt-1 font-display text-2xl font-bold">{card.reveal ? "Your scratch card" : "You've earned a scratch card!"}</h2>
           <div className="mx-auto mt-5 max-w-sm">
-            <ScratchCard id={card.id} initial={card.reveal} used={card.used} festive={Boolean(festival)} />
+            <ScratchCard key={card.reveal ? "won" : "new"} id={card.id} initial={card.reveal} used={card.used} festive={Boolean(festival)} />
           </div>
           <Link href="/offers" className="mt-4 inline-block text-sm font-semibold text-brand-600 hover:underline">
             All your cards and offers
@@ -180,4 +195,60 @@ function Row({
       </div>
     </div>
   );
+}
+
+/** What the printed invoice shows: the same details as the PDF invoice in the confirmation email. */
+async function printedInvoice(b: NonNullable<Awaited<ReturnType<typeof getBooking>>>, reward: "card" | "waiting" | null) {
+  const lines: InvoiceLine[] = [];
+  if (b.fee_per_guest > 0) {
+    lines.push({ label: "Table booking fee", sub: `${inr(b.fee_per_guest)} × ${b.guests} ${b.guests === 1 ? "guest" : "guests"}`, amount: inr(b.fee_per_guest * b.guests) });
+  }
+  if (b.coupon_discount > 0) lines.push({ label: `Offer${b.coupon_code ? ` ${b.coupon_code}` : ""}`, amount: `−${inr(b.coupon_discount)}` });
+  if (b.discount_percent > 0) lines.push({ label: "Your bill", sub: `Flat ${b.discount_percent}% off at the table`, amount: `${b.discount_percent}% off` });
+
+  const status =
+    b.amount === 0 && b.coupon_discount > 0
+      ? { totalLabel: "To pay", note: "Covered by your offer", pill: "FREE" }
+      : b.payment_status === "paid"
+        ? { totalLabel: "Paid", note: b.payment_ref ? "With CheckInn Pay" : b.utr ? "By UPI" : "Paid", pill: "PAID" }
+        : b.payment_status === "review"
+          ? { totalLabel: "Paid", note: "By UPI, being checked", pill: "VERIFYING" }
+          : b.payment_status === "due"
+            ? { totalLabel: "To pay", note: "At the restaurant", pill: "CONFIRMED" }
+            : { totalLabel: "Total", note: "No booking fee", pill: "CONFIRMED" };
+
+  const qrSvg = await QRCode.toString(`${siteUrl()}/bookings/${b.code}`, {
+    type: "svg",
+    margin: 0,
+    errorCorrectionLevel: "M",
+    color: { dark: "#121614", light: "#0000" },
+  });
+  const issued = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false })
+    .format(orderedAt(b.created_at))
+    .replace(",", "");
+
+  return {
+    code: b.code,
+    restaurant: b.restaurant_name,
+    when: `${fmtDate(b.booking_date, { weekday: "short", day: "numeric", month: "short" })} · ${fmtTime(b.slot_time)} · ${b.guests} ${b.guests === 1 ? "guest" : "guests"}`,
+    day: fmtDate(b.booking_date, { weekday: "long" }),
+    guest: b.guest_name,
+    place: [b.restaurant_area, b.restaurant_city].filter(Boolean).join(", "),
+    invoiceNo: invoiceNumber(b.code),
+    issued,
+    lines,
+    total: inr(b.amount),
+    totalNote: status.note,
+    totalLabel: status.totalLabel,
+    pill: status.pill,
+    reward,
+    qrSvg,
+    emailed: Boolean(b.guest_email),
+  };
+}
+
+/** Postgres timestamptz text ("2026-10-29 07:45:12.34+00") to a Date, as in lib/invoice; now if it can't be read. */
+function orderedAt(ts: unknown) {
+  const d = ts instanceof Date ? ts : new Date(String(ts ?? "").replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00"));
+  return isNaN(d.getTime()) ? new Date() : d;
 }

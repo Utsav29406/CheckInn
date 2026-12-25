@@ -8,6 +8,7 @@ import { couponDiscount, inr } from "@/lib/constants";
 import { paperBlast } from "@/lib/paperBlast";
 import { UpiPayDialog } from "./UpiPayDialog";
 import { CheckInnPay } from "./CheckInnPay";
+import { SlideToBook } from "./SlideToBook";
 import { fmtDate, fmtTime, nowInIndia } from "@/lib/time";
 
 interface Props {
@@ -345,15 +346,20 @@ export function BookingForm({ restaurant, slots, dates, memberExtra, user, coupo
         {error && <p className="rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
 
         <div className="sticky bottom-0 -mx-6 border-t border-black/5 bg-white px-6 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] md:static md:mx-0 md:border-0 md:p-0">
+          {/* Phones: slide to book. */}
+          <div className="md:hidden">
+            <SlideToBook
+              label={slot ? `Slide to ${payNow ? `pay ${inr(toPay)}` : "book"} · ${fmtTime(slot)}` : "Select a time"}
+              disabled={!slot}
+              busy={busy}
+            />
+          </div>
           <button
             disabled={busy || !slot}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3.5 font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50 max-md:android:rounded-full max-md:android:py-3 max-md:android:font-medium max-md:ios:rounded-full"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-3.5 font-semibold text-white transition hover:bg-brand-700 disabled:opacity-50 max-md:hidden"
           >
             {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-            <span className="md:hidden">
-              {slot ? `${payNow ? `Pay ${inr(toPay)}` : "Confirm"} · ${fmtDate(date)}, ${fmtTime(slot)}` : "Select a time"}
-            </span>
-            <span className="hidden md:inline">
+            <span>
               {slot ? `${payNow ? `Pay ${inr(toPay)} · ` : ""}Book for ${fmtDate(date)}, ${fmtTime(slot)}` : "Select a time"}
             </span>
           </button>
