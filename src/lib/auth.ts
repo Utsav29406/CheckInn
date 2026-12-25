@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { SignJWT, jwtVerify } from "jose";
@@ -81,3 +82,7 @@ export async function getCurrentUser(): Promise<User | null> {
     return null;
   }
 }
+
+/** getCurrentUser, looked up once per page render and shared by the top bar and the phone tab bar. Only for rendering:
+ *  actions that sign in or out call getCurrentUser so they never see an earlier answer. */
+export const getRenderUser = cache(getCurrentUser);

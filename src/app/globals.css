@@ -512,7 +512,7 @@ html[data-ios-app][data-opening="on"] body { animation: opening-ground 2.35s ste
   background: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.06) 60%, rgba(255, 255, 255, 0.12));
   box-shadow: 0 0 0 0.75px rgba(6, 31, 25, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 1.5px 2px rgba(255, 255, 255, 0.95),
     inset 0 -2px 6px -2px rgba(255, 255, 255, 0.7), inset 0 0 12px rgba(255, 255, 255, 0.28), 0 2px 8px -2px rgba(0, 0, 0, 0.18);
-  transition: scale 0.4s cubic-bezier(0.3, 1.6, 0.5, 1), box-shadow 0.3s;
+  transition: scale 0.4s cubic-bezier(0.3, 1.6, 0.5, 1), inset 0.4s cubic-bezier(0.3, 1.5, 0.5, 1), box-shadow 0.3s;
 }
 /* The rim: thicker than the bar's and bright all the way round, brightest top-left and bottom-right. */
 [data-os="ios"] .tab-drop::before {
@@ -520,14 +520,48 @@ html[data-ios-app][data-opening="on"] body { animation: opening-ground 2.35s ste
   background: linear-gradient(135deg, #fff, rgba(255, 255, 255, 0.55) 30%, rgba(255, 255, 255, 0.35) 50%, rgba(255, 255, 255, 0.55) 70%, #fff);
 }
 [data-os="ios"] .tab-drop[data-press] { scale: 1.12; transition-duration: 0.25s; }
+/* Rainbow edge: light splitting in the glass rim, shown only while the lens is held. */
+[data-os="ios"] .tab-drop::after {
+  content: "";
+  position: absolute;
+  inset: -0.5px;
+  z-index: 2;
+  border-radius: inherit;
+  padding: 2.5px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+  background: conic-gradient(from 210deg, #ff7ad9, #ffcf6b, #7dffb8, #6fd3ff, #b27cff, #ff7ad9 40%, transparent 48%, transparent 62%, #6fd3ff 72%, #ffcf6b 85%, #ff7ad9);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+}
+/* Held: the lens really grows (not stretched, so its ends stay round), sticking out above and below the bar. */
 [data-os="ios"] .tab-drop[data-lift] {
-  scale: 1.22 1.3;
+  scale: 1;
+  inset: -11px -13px;
   box-shadow: 0 0 0 0.75px rgba(6, 31, 25, 0.26), inset 0 0 0 1px #fff, inset 0 2px 3px #fff, inset 0 -3px 8px -2px rgba(255, 255, 255, 0.8),
     inset 0 0 16px rgba(255, 255, 255, 0.32), 0 8px 20px -4px rgba(0, 0, 0, 0.28);
 }
 /* While dragging, the tab the finger started on doesn't stay pressed in. */
 [data-os="ios"] .tab-glass[data-drag] a:active { scale: 1; }
-[data-os="ios"] .tab-glass a[data-under] { scale: 1.08; transition: scale 0.25s, color 0.3s; }
+[data-os="ios"] .tab-drop[data-lift]::after { opacity: 0.6; }
+/* The icons the lens magnifies (MobileTabBar sets their size while dragging) spring back when it is let go. */
+[data-os="ios"] .tab-glass a { transform-origin: 50% 55%; transition: color 0.3s, transform 0.35s cubic-bezier(0.3, 1.5, 0.5, 1); }
+[data-os="ios"] .tab-glass[data-drag] a { transition: color 0.3s; }
+/* Signed in: the Profile tab shows the person's first letter in a green circle. */
+.tab-avatar {
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  place-items: center;
+  background: linear-gradient(135deg, var(--color-brand-500), var(--color-brand-700));
+  color: var(--color-gold-300);
+  font: 700 12px/1 var(--font-inter), sans-serif;
+  text-shadow: none;
+  box-shadow: 0 0 0 1.5px #fff, 0 1px 4px rgba(0, 0, 0, 0.25);
+}
+[data-os="ios"] .tab-glass a[data-on] .tab-avatar { box-shadow: 0 0 0 2px #0b4a39, 0 0 0 3.5px #fff; }
 
 /* ---------- Printed invoice (straight after booking): the invoice prints out of a slot, then tears off ---------- */
 .pi { position: fixed; inset: 0; z-index: 60; background: radial-gradient(120% 70% at 50% 30%, #0d4536, var(--color-brand-900) 70%); color: #fff; animation: pi-in 0.45s ease-out both; }

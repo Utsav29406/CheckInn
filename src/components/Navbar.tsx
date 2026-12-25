@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Crown, LogOut, UserRound } from "lucide-react";
-import { getCurrentUser } from "@/lib/auth";
+import { getRenderUser } from "@/lib/auth";
 import { logout } from "@/app/actions";
 import { Logo } from "./Logo";
 import { GoldLights } from "./diwali/Art";
@@ -13,7 +13,7 @@ const LINKS = [
 
 /** festive: string lights hang under the bar while the Diwali theme is on. */
 export async function Navbar({ festive = false }: { festive?: boolean }) {
-  const user = await getCurrentUser();
+  const user = await getRenderUser();
   const member = user && user.membership_tier !== "none";
   return (
     // pt: in the installed iPhone app the page runs up behind the clock, so the bar reaches up behind it (0 elsewhere).

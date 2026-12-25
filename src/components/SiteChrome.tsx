@@ -1,4 +1,5 @@
 import { getFestival } from "@/lib/festival";
+import { getRenderUser } from "@/lib/auth";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import { MobileTabBar } from "./MobileTabBar";
@@ -8,7 +9,7 @@ import { DiwaliBanner, PreviewPill } from "./diwali/Chrome";
 
 /** The customer site's frame: top bar, footer and the phone tab bar. The admin panel has its own. */
 export async function SiteChrome({ children }: { children: React.ReactNode }) {
-  const festival = await getFestival();
+  const [festival, user] = await Promise.all([getFestival(), getRenderUser()]);
   return (
     <>
       {festival && (
@@ -26,7 +27,7 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
         </div>
       )}
       <Footer />
-      <MobileTabBar />
+      <MobileTabBar initial={user?.name.trim().charAt(0).toUpperCase() || undefined} />
       <PageReveal />
       {festival?.preview && <PreviewPill />}
     </>

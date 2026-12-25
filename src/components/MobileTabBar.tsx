@@ -24,7 +24,7 @@ type Drag = { id: number; startX: number; grip: number; left: number; w: number;
  * The cover can be dragged along the bar with a finger: it lifts out of the bar, follows the finger, stretches with
  * speed, and on release snaps to the nearest tab and opens it. A tap still works as before.
  */
-export function MobileTabBar() {
+export function MobileTabBar({ initial }: { initial?: string }) {
   const pathname = usePathname();
   const router = useRouter();
   // The tab just tapped, so the pill moves on the tap instead of when the next page arrives.
@@ -36,6 +36,7 @@ export function MobileTabBar() {
   // While the cover is dragged: the tab under it (shown as the chosen one).
   const [under, setUnder] = useState<number | null>(null);
   const drop = useRef<HTMLSpanElement>(null);
+  const nav = useRef<HTMLElement>(null);
   const slide = useRef<HTMLSpanElement>(null);
   const track = useRef<HTMLSpanElement>(null);
   const drag = useRef<Drag | null>(null);
@@ -89,8 +90,16 @@ export function MobileTabBar() {
     if (!d || !el) return;
     const k = Math.min(0.3, Math.abs(d.v) * 0.15); // stretches with speed, like liquid being pulled
     el.style.transform = `translate3d(${(d.x / d.w) * 100}%,0,0) scale(${1 + k},${1 - k / 2})`;
+    magnify(d.x / d.w);
   };
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  // Like a drop of water: the icon under the lens grows up to 30%, shrinking back as the lens slides on to the next tab.
+  // null puts them all back to normal size.
+  const magnify = (at: number | null) => {
+    nav.current?.querySelectorAll<HTMLElement>("a").forEach((a, j) => {
+      a.style.transform = at === null ? "" : `scale(${1 + 0.3 * Math.max(0, 1 - Math.abs(at - j))})`;
+    });
+  };
 
   const onMove = (e: React.PointerEvent<HTMLElement>) => {
     const d = drag.current;
@@ -133,6 +142,7 @@ export function MobileTabBar() {
       el.style.transition = "";
       el.style.transform = `translateX(${n * 100}%)`;
     }
+    magnify(null);
     setUnder(null);
     if (n !== index) {
       drop.current?.animate(
@@ -154,6 +164,7 @@ export function MobileTabBar() {
       className={`pointer-events-none fixed inset-x-0 bottom-0 z-40 transition-[translate,opacity] duration-450 md:hidden motion-reduce:transition-none ${EASE} ${hidden ? "translate-y-[calc(100%+1rem)] opacity-0" : ""}`}
     >
       <nav
+        ref={nav}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
@@ -191,6 +202,8 @@ export function MobileTabBar() {
         )}
         {TABS.map(({ href, label, icon: Icon }, i) => {
           const active = i === shown;
+          // iPhone, signed in: the Profile tab shows the person's first letter in a circle instead of the person icon.
+          const avatar = href === "/account" && initial;
           return (
             <Link
               key={href}
@@ -198,7 +211,6 @@ export function MobileTabBar() {
               draggable={false}
               onClick={() => setTapped({ from: pathname, index: i })}
               data-on={active || undefined}
-              data-under={under === i || undefined}
               aria-current={i === current ? "page" : undefined}
               className={[
                 "relative flex flex-col items-center justify-center gap-1 pt-0.5 text-xs transition-colors duration-300 active:scale-95 motion-reduce:transition-none",
@@ -207,7 +219,8 @@ export function MobileTabBar() {
               ].join(" ")}
             >
               <span className="grid h-8 w-14 place-items-center ios:h-auto ios:w-auto">
-                <Icon className="h-5.5 w-5.5 transition-[stroke-width] duration-300" strokeWidth={active ? 2.3 : 1.8} />
+                <Icon className={`h-5.5 w-5.5 transition-[stroke-width] duration-300 ${avatar ? "ios:hidden" : ""}`} strokeWidth={active ? 2.3 : 1.8} />
+                {avatar && <span className="tab-avatar hidden ios:grid">{initial}</span>}
               </span>
               {label}
             </Link>
