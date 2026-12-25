@@ -502,13 +502,27 @@ html[data-ios-app][data-opening="on"] body { animation: opening-ground 2.35s ste
 [data-os="ios"] .tab-glass a { color: #121614; text-shadow: 0 0 6px rgba(255, 255, 255, 0.95), 0 0 2px #fff; }
 [data-os="ios"] .tab-glass a[data-on] { color: #0b4a39; }
 [data-os="ios"] .tab-glass a svg { filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.95)); }
-/* The glass droplet under the chosen tab; it swells while a finger is on a tab. */
+/* No link preview or text selection when a finger holds a tab (the cover is dragged instead). */
+[data-os="ios"] .tab-glass a { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
+/* The white glass cover under the chosen tab: a milky white pane with a bright rim and a soft shadow; the page still
+   shows through, blurred. It swells while a finger is on a tab, and lifts out of the bar (bigger, a little more
+   see-through) while it is dragged. */
 [data-os="ios"] .tab-drop {
-  background: rgba(255, 255, 255, 0.4);
-  box-shadow: inset 0 1px 3px #fff, 0 2px 10px -2px rgba(0, 0, 0, 0.2);
-  transition: scale 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.58));
+  -webkit-backdrop-filter: blur(10px) saturate(1.6) brightness(1.12);
+  backdrop-filter: blur(10px) saturate(1.6) brightness(1.12);
+  box-shadow: inset 0 0 0 0.5px #fff, inset 0 1.5px 2px #fff, inset 0 -3px 6px -3px rgba(6, 31, 25, 0.14),
+    0 2px 10px -2px rgba(6, 31, 25, 0.22), 0 0 0 0.5px rgba(6, 31, 25, 0.06);
+  transition: scale 0.4s cubic-bezier(0.3, 1.6, 0.5, 1), background 0.3s, box-shadow 0.3s;
 }
 [data-os="ios"] .tab-drop[data-press] { scale: 1.12; transition-duration: 0.25s; }
+[data-os="ios"] .tab-drop[data-lift] {
+  scale: 1.22 1.3;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.4));
+  box-shadow: inset 0 0 0 0.5px #fff, inset 0 2px 3px #fff, inset 0 -3px 8px -3px rgba(6, 31, 25, 0.16),
+    0 8px 20px -4px rgba(6, 31, 25, 0.3), 0 0 0 0.5px rgba(6, 31, 25, 0.08);
+}
+[data-os="ios"] .tab-glass a[data-under] { scale: 1.08; transition: scale 0.25s, color 0.3s; }
 
 /* ---------- Printed invoice (straight after booking): the invoice prints out of a slot, then tears off ---------- */
 .pi { position: fixed; inset: 0; z-index: 60; background: radial-gradient(120% 70% at 50% 30%, #0d4536, var(--color-brand-900) 70%); color: #fff; animation: pi-in 0.45s ease-out both; }
