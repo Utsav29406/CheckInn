@@ -48,7 +48,7 @@ export function BookingPanel(form: Props) {
         <div
           className={[
             "pointer-events-auto relative mx-3 mb-[calc(1rem+env(safe-area-inset-bottom))] flex h-18 items-center justify-between gap-4 rounded-[28px] pr-2.5 pl-5 frosted-glass",
-            "ios:mx-4 ios:mb-[calc(1.5rem+env(safe-area-inset-bottom))] ios:h-16 ios:gap-3 ios:rounded-full ios:pr-1.5 ios:pl-5.5",
+            "ios:mx-4 ios:mb-[calc(0.5rem+env(safe-area-inset-bottom))] ios:h-16 ios:gap-3 ios:rounded-full ios:pr-1.5 ios:pl-5.5",
           ].join(" ")}
         >
           <p className="text-xs text-[#3c4440]">

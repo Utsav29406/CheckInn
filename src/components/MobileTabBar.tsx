@@ -168,7 +168,7 @@ export function MobileTabBar() {
         }}
         className={[
           "pointer-events-auto relative mx-3 mb-[calc(1rem+env(safe-area-inset-bottom))] grid h-18 grid-cols-4 rounded-[28px] frosted-glass tab-glass",
-          "ios:mx-5 ios:mb-[calc(1.5rem+env(safe-area-inset-bottom))] ios:h-16 ios:touch-none ios:rounded-full ios:p-1",
+          "ios:mx-5 ios:mb-[calc(0.5rem+env(safe-area-inset-bottom))] ios:h-16 ios:touch-none ios:rounded-full ios:p-1",
         ].join(" ")}
       >
         {/* The track the cover moves along (the bar minus its padding on iPhone). */}
