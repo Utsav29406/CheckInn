@@ -504,24 +504,29 @@ html[data-ios-app][data-opening="on"] body { animation: opening-ground 2.35s ste
 [data-os="ios"] .tab-glass a svg { filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.95)); }
 /* No link preview or text selection when a finger holds a tab (the cover is dragged instead). */
 [data-os="ios"] .tab-glass a { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; }
-/* The clear glass cover under the chosen tab: no white fill, just a lens. The page behind it is a touch brighter and
-   richer, with a bright glass rim (.tab-drop::before above). It swells while a finger is on a tab, and lifts out of the
-   bar (bigger, with a stronger rim and a soft shadow) while it is dragged. */
+/* The clear glass cover under the chosen tab: no white fill, a see-through lens with a strong glass edge. The edge is a
+   bright white rim that never fades out all the way round, a thin dark line just outside it, and a white glow inside,
+   so it shows on light and dark pages alike. No backdrop-filter here: a blurred element moving inside the blurred bar
+   flickers on iPhone. It swells while a finger is on a tab and lifts out of the bar while it is dragged. */
 [data-os="ios"] .tab-drop {
-  background: rgba(255, 255, 255, 0.04);
-  -webkit-backdrop-filter: brightness(1.08) saturate(1.5) contrast(1.05);
-  backdrop-filter: brightness(1.08) saturate(1.5) contrast(1.05);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.85), inset 0 1px 2px rgba(255, 255, 255, 0.9),
-    inset 0 -2px 6px -2px rgba(255, 255, 255, 0.55), inset 0 0 10px rgba(255, 255, 255, 0.12), 0 1px 6px -2px rgba(0, 0, 0, 0.12);
-  transition: scale 0.4s cubic-bezier(0.3, 1.6, 0.5, 1), background 0.3s, box-shadow 0.3s;
+  background: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.06) 60%, rgba(255, 255, 255, 0.12));
+  box-shadow: 0 0 0 0.75px rgba(6, 31, 25, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 1.5px 2px rgba(255, 255, 255, 0.95),
+    inset 0 -2px 6px -2px rgba(255, 255, 255, 0.7), inset 0 0 12px rgba(255, 255, 255, 0.28), 0 2px 8px -2px rgba(0, 0, 0, 0.18);
+  transition: scale 0.4s cubic-bezier(0.3, 1.6, 0.5, 1), box-shadow 0.3s;
+}
+/* The rim: thicker than the bar's and bright all the way round, brightest top-left and bottom-right. */
+[data-os="ios"] .tab-drop::before {
+  padding: 1.5px;
+  background: linear-gradient(135deg, #fff, rgba(255, 255, 255, 0.55) 30%, rgba(255, 255, 255, 0.35) 50%, rgba(255, 255, 255, 0.55) 70%, #fff);
 }
 [data-os="ios"] .tab-drop[data-press] { scale: 1.12; transition-duration: 0.25s; }
 [data-os="ios"] .tab-drop[data-lift] {
   scale: 1.22 1.3;
-  background: rgba(255, 255, 255, 0.02);
-  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.95), inset 0 1px 3px #fff, inset 0 -3px 8px -2px rgba(255, 255, 255, 0.7),
-    inset 0 0 14px rgba(255, 255, 255, 0.18), 0 6px 18px -4px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 0 0 0.75px rgba(6, 31, 25, 0.26), inset 0 0 0 1px #fff, inset 0 2px 3px #fff, inset 0 -3px 8px -2px rgba(255, 255, 255, 0.8),
+    inset 0 0 16px rgba(255, 255, 255, 0.32), 0 8px 20px -4px rgba(0, 0, 0, 0.28);
 }
+/* While dragging, the tab the finger started on doesn't stay pressed in. */
+[data-os="ios"] .tab-glass[data-drag] a:active { scale: 1; }
 [data-os="ios"] .tab-glass a[data-under] { scale: 1.08; transition: scale 0.25s, color 0.3s; }
 
 /* ---------- Printed invoice (straight after booking): the invoice prints out of a slot, then tears off ---------- */

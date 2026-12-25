@@ -80,6 +80,18 @@ export function MobileTabBar() {
     drag.current = { id: e.pointerId, startX: e.clientX, grip, left: r.left, w, moved: false, x: at, lastX: e.clientX, lastT: e.timeStamp, v: 0 };
   };
 
+  // One write per screen frame, so the cover moves smoothly however often the finger reports.
+  const frame = useRef(0);
+  const paint = () => {
+    frame.current = 0;
+    const d = drag.current;
+    const el = slide.current;
+    if (!d || !el) return;
+    const k = Math.min(0.3, Math.abs(d.v) * 0.15); // stretches with speed, like liquid being pulled
+    el.style.transform = `translate3d(${(d.x / d.w) * 100}%,0,0) scale(${1 + k},${1 - k / 2})`;
+  };
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
   const onMove = (e: React.PointerEvent<HTMLElement>) => {
     const d = drag.current;
     if (!d || e.pointerId !== d.id) return;
@@ -87,18 +99,18 @@ export function MobileTabBar() {
       if (Math.abs(e.clientX - d.startX) < 6) return;
       d.moved = true;
       e.currentTarget.setPointerCapture(e.pointerId);
-      slide.current?.classList.remove("transition-transform");
+      e.currentTarget.setAttribute("data-drag", "");
+      // No animation while dragging: the cover sits exactly under the finger.
+      if (slide.current) slide.current.style.transition = "none";
       drop.current?.setAttribute("data-lift", "");
     }
-    const x = Math.max(-d.w * 0.12, Math.min(d.w * 3.12, e.clientX - d.left - d.grip));
-    d.x = x;
-    const dt = Math.max(1, e.timeStamp - d.lastT);
-    d.v = d.v * 0.6 + ((e.clientX - d.lastX) / dt) * 0.4;
+    d.x = Math.max(-d.w * 0.12, Math.min(d.w * 3.12, e.clientX - d.left - d.grip));
+    const dt = Math.max(8, e.timeStamp - d.lastT);
+    d.v = d.v * 0.7 + ((e.clientX - d.lastX) / dt) * 0.3;
     d.lastX = e.clientX;
     d.lastT = e.timeStamp;
-    const k = Math.min(0.35, Math.abs(d.v) * 0.18); // stretches with speed, like liquid being pulled
-    if (slide.current) slide.current.style.transform = `translateX(${(x / d.w) * 100}%) scale(${1 + k},${1 - k / 2})`;
-    const n = Math.max(0, Math.min(3, Math.round(x / d.w)));
+    if (!frame.current) frame.current = requestAnimationFrame(paint);
+    const n = Math.max(0, Math.min(3, Math.round(d.x / d.w)));
     setUnder((u) => (u === n ? u : n));
   };
 
@@ -107,13 +119,18 @@ export function MobileTabBar() {
     if (!d || e.pointerId !== d.id) return;
     drag.current = null;
     if (!d.moved) return; // a tap: the link opens as usual
+    cancelAnimationFrame(frame.current);
+    frame.current = 0;
     justDragged.current = true;
+    e.currentTarget.removeAttribute("data-drag");
     drop.current?.removeAttribute("data-lift");
     // A quick flick carries it one tab further.
     const n = e.type === "pointercancel" ? index : Math.max(0, Math.min(3, Math.round((d.x + d.v * 60) / d.w)));
     const el = slide.current;
     if (el) {
-      el.classList.add("transition-transform");
+      el.style.transform = `translate3d(${(d.x / d.w) * 100}%,0,0)`;
+      void el.offsetWidth; // start the snap from where the finger let go
+      el.style.transition = "";
       el.style.transform = `translateX(${n * 100}%)`;
     }
     setUnder(null);
@@ -161,7 +178,7 @@ export function MobileTabBar() {
           <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-1/4 ios:inset-y-1 ios:left-1 ios:w-[calc((100%-0.5rem)/4)]">
             <span
               ref={slide}
-              className={`absolute inset-0 transition-transform duration-500 motion-reduce:transition-none ${EASE}`}
+              className={`absolute inset-0 transition-transform duration-500 will-change-transform motion-reduce:transition-none ${EASE}`}
               style={{ transform: `translateX(${index * 100}%)` }}
             >
               <span
