@@ -20,7 +20,7 @@ type Drag = { id: number; startX: number; grip: number; left: number; w: number;
  * Phone-only floating bottom navigation. A pill slides to the tapped tab straight away, before the page has loaded.
  * On restaurant pages the bar sinks away and the "Book a table" bar (BookingPanel) rises in its place.
  * Android: a Material bar floating above the bottom edge in frosted white glass, a soft green pill behind the icon.
- * iPhone: a clear liquid-glass capsule (.tab-glass in globals.css) with a white glass cover behind the chosen tab.
+ * iPhone: a clear liquid-glass capsule (.tab-glass in globals.css) with a clear glass cover behind the chosen tab.
  * The cover can be dragged along the bar with a finger: it lifts out of the bar, follows the finger, stretches with
  * speed, and on release snaps to the nearest tab and opens it. A tap still works as before.
  */
