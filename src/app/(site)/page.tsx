@@ -11,6 +11,7 @@ import { countdown } from "@/components/diwali/Chrome";
 import { getFestival } from "@/lib/festival";
 import { getPublicOffers } from "@/lib/offers";
 import { fmtDate } from "@/lib/time";
+import { getVegMode } from "@/lib/prefs";
 
 export const dynamic = "force-dynamic";
 
@@ -29,11 +30,12 @@ const TESTIMONIALS = [
 export default async function Home({ searchParams }: { searchParams: Promise<{ city?: string }> }) {
   const sp = await searchParams;
   const city = (CITIES as readonly string[]).includes(sp.city ?? "") ? sp.city! : "Ahmedabad";
+  const veg = await getVegMode();
   const [featured, offers, cityOffers, popular, festival] = await Promise.all([
-    getFeatured(),
-    getTopOffers(),
-    getCityOffers(city),
-    getCityPopular(city),
+    getFeatured(veg),
+    getTopOffers(veg),
+    getCityOffers(city, veg),
+    getCityPopular(city, 5, veg),
     getFestival(),
   ]);
   const [open, specials] = await Promise.all([
@@ -48,6 +50,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ c
         offers={cityOffers.length ? cityOffers : offers}
         popular={popular}
         open={open}
+        veg={veg}
         festival={festival && { countdown: countdown(festival), ends: fmtDate(festival.ends, { day: "numeric", month: "short" }) }}
       />
       <div className="hidden md:block">

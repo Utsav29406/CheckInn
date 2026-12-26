@@ -618,3 +618,206 @@ html[data-ios-app][data-opening="on"] body { animation: opening-ground 2.35s ste
 .stb[aria-disabled="true"] { opacity: 0.5; }
 .stb-knob { position: absolute; left: 5px; top: 5px; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--color-cream); color: var(--color-brand-600); z-index: 2; }
 .stb-knob.stb-snap { transition: transform 0.35s cubic-bezier(.3,1.3,.5,1); }
+
+/* ======================================================================================================================
+   Light and dark mode (ThemeButton) and Veg mode (VegSwitch). <html class="dark"> is set before the page paints
+   (lib/theme.ts). Dark mode swaps the page colours here, so the pages themselves need no dark classes:
+   - the page and soft fills (cream, sand, muted text, pale green tints) are theme colours, changed below;
+   - white cards, ink text, black hairlines and dark green text are changed class by class. These sit in the utilities
+     layer with the lowest weight (:where), after Tailwind's own, so hover, peer-checked and other states still win.
+   The admin panel stays light (StayLight). The printed invoice paper stays paper-white (.keep-light).
+   ====================================================================================================================== */
+html.dark {
+  color-scheme: dark;
+  --color-cream: #0c1311;
+  --color-sand: #1a2421;
+  --color-muted: #9aa49f;
+  --color-brand-50: #143029;
+  --color-brand-100: #1b3d33;
+  --d-card: #151e1b;
+  --d-ink: #eceae4;
+  --d-green: #74d1ab;
+  --d-line: rgb(255 255 255 / 0.1);
+}
+/* Paper, the receipt sheet and anything marked keep-light keep their light colours. */
+html.dark .keep-light,
+html.dark .pi-paper,
+html.dark .pi-sheet {
+  color-scheme: light;
+  --color-cream: #faf8f3;
+  --color-sand: #efeadf;
+  --color-muted: #646a66;
+  --color-brand-50: #edf4f1;
+  --color-brand-100: #d3e4dd;
+  --d-card: #fff;
+  --d-ink: #121614;
+  --d-green: #12493b;
+  --d-line: rgb(0 0 0 / 0.1);
+}
+
+@layer utilities {
+  :where(html.dark) .bg-white, :where(html.dark) [class~="bg-white/95"], :where(html.dark) [class~="bg-white/90"] { background-color: var(--d-card); }
+  :where(html.dark) [class~="bg-white/30"], :where(html.dark) [class~="bg-white/45"] { background-color: rgb(255 255 255 / 0.08); }
+  :where(html.dark) .text-ink, :where(html.dark) .text-black, :where(html.dark) .hover\:text-ink:hover { color: var(--d-ink); }
+  :where(html.dark) [class~="text-ink/85"], :where(html.dark) [class~="text-ink/80"] { color: color-mix(in oklab, var(--d-ink) 82%, transparent); }
+  :where(html.dark) [class~="text-ink/70"] { color: color-mix(in oklab, var(--d-ink) 70%, transparent); }
+  :where(html.dark) .text-brand-500, :where(html.dark) .text-brand-600, :where(html.dark) .text-brand-700,
+  :where(html.dark) .ios\:text-brand-500, :where(html.dark) .android\:text-brand-600,
+  :where(html.dark) .hover\:text-brand-600:hover, :where(html.dark) .group:hover .group-hover\:text-brand-600 { color: var(--d-green); }
+  :where(html.dark) .fill-brand-600 { fill: #2f8a6c; }
+  :where(html.dark) .text-gold-600, :where(html.dark) .max-md\:text-gold-600 { color: var(--color-gold-400); }
+  :where(html.dark) .text-\[\#3c4440\], :where(html.dark) .text-\[\#5b625e\] { color: #b4bdb8; }
+  :where(html.dark) .bg-ink { background-color: #26322e; }
+  /* Hairlines: black lines vanish on a dark page, so they turn into faint white ones. */
+  :where(html.dark) [class~="border-black/5"] { border-color: rgb(255 255 255 / 0.06); }
+  :where(html.dark) [class~="border-black/10"], :where(html.dark) [class~="sm:border-black/10"], :where(html.dark) [class~="android:border-black/10"] { border-color: var(--d-line); }
+  :where(html.dark) [class~="border-black/15"] { border-color: rgb(255 255 255 / 0.15); }
+  :where(html.dark) [class~="hover:border-black/25"]:hover { border-color: rgb(255 255 255 / 0.25); }
+  :where(html.dark) [class~="ring-black/5"] { --tw-ring-color: rgb(255 255 255 / 0.07); }
+  :where(html.dark) [class~="ring-black/10"] { --tw-ring-color: var(--d-line); }
+  :where(html.dark) [class~="divide-black/5"] > :not(:last-child) { border-color: rgb(255 255 255 / 0.07); }
+  :where(html.dark) [class~="bg-black/5"], :where(html.dark) [class~="bg-black/10"] { background-color: rgb(255 255 255 / 0.08); }
+  :where(html.dark) [class~="bg-black/15"] { background-color: rgb(255 255 255 / 0.2); }
+  :where(html.dark) [class~="stroke-black/10"] { stroke: rgb(255 255 255 / 0.12); }
+  :where(html.dark) [class~="placeholder:text-black/20"]::placeholder { color: rgb(255 255 255 / 0.25); }
+  :where(html.dark) .ring-white { --tw-ring-color: var(--d-card); }
+  :where(html.dark) .border-\[\#c2c9c4\] { border-color: rgb(255 255 255 / 0.2); }
+  :where(html.dark) .bg-\[\#ece7db\] { background-color: #1d2825; }
+  /* Gold tints and warning/success boxes. */
+  :where(html.dark) [class~="bg-gold-300/20"], :where(html.dark) [class~="bg-gold-300/30"], :where(html.dark) [class~="bg-gold-300/40"],
+  :where(html.dark) [class~="bg-gold-300/50"], :where(html.dark) [class~="bg-gold-300/60"] { background-color: rgb(214 191 138 / 0.14); }
+  :where(html.dark) .bg-red-50 { background-color: rgb(180 35 24 / 0.16); }
+  :where(html.dark) .text-red-700, :where(html.dark) .text-red-600 { color: #f4a39a; }
+  :where(html.dark) .border-red-200, :where(html.dark) .border-red-300 { border-color: rgb(244 163 154 / 0.3); }
+  :where(html.dark) .bg-emerald-50 { background-color: rgb(34 160 82 / 0.15); }
+  :where(html.dark) .text-emerald-600, :where(html.dark) .text-emerald-700, :where(html.dark) .text-emerald-800 { color: #86e0ad; }
+  /* Dark text stays dark on solid gold badges and buttons. */
+  :where(html.dark) .bg-gold-300.text-ink, :where(html.dark) .bg-gold-400.text-ink, :where(html.dark) .bg-gold-500.text-ink { color: var(--color-ink); }
+  /* Back on paper (keep-light): the usual colours. */
+  :where(html.dark) .keep-light .bg-white, :where(html.dark) .pi-sheet .bg-white { background-color: #fff; }
+  :where(html.dark) .keep-light .text-ink, :where(html.dark) .pi-sheet .text-ink { color: var(--color-ink); }
+  :where(html.dark) .keep-light .text-brand-600, :where(html.dark) .pi-sheet .text-brand-600 { color: var(--color-brand-600); }
+  :where(html.dark) .keep-light [class~="border-black/10"], :where(html.dark) .pi-sheet [class~="border-black/10"] { border-color: rgb(0 0 0 / 0.1); }
+}
+
+/* Text with no colour of its own takes the page's light ink. */
+html.dark body { color: var(--d-ink); }
+html.dark .keep-light, html.dark .pi-paper, html.dark .pi-sheet { color: var(--color-ink); }
+/* Inputs and selects on dark pages. */
+html.dark input, html.dark select, html.dark textarea { color: inherit; }
+html.dark select option { background: var(--d-card); color: var(--d-ink); }
+html.dark ::selection { background: var(--color-gold-500); color: #0c1311; }
+
+/* The phone top bar's glass turns smoky. */
+html.dark header { border-color: rgb(255 255 255 / 0.06); }
+@media (max-width: 767px) { html.dark header { box-shadow: 0 1px 0 rgb(255 255 255 / 0.06); } }
+
+/* Android's floating bars and iPhone's glass tab bar, after dark. */
+html.dark .frosted-glass {
+  background: rgb(21 30 27 / 0.94);
+  box-shadow: 0 0 0 0.5px rgb(255 255 255 / 0.1), 0 2px 6px rgb(0 0 0 / 0.3), 0 16px 36px -12px rgb(0 0 0 / 0.7);
+}
+html.dark .frosted-pill { background: #1f4236; }
+html.dark [data-os="ios"] .tab-glass {
+  background: rgb(18 26 23 / 0.42);
+  -webkit-backdrop-filter: blur(6px) saturate(1.6) brightness(0.85);
+  backdrop-filter: blur(6px) saturate(1.6) brightness(0.85);
+  box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.22), inset 0 1px 4px rgb(255 255 255 / 0.12), 0 8px 26px -8px rgb(0 0 0 / 0.7);
+}
+html.dark [data-os="ios"] .tab-glass::before { opacity: 0.45; }
+html.dark [data-os="ios"] .tab-glass a { color: #f3f1eb; text-shadow: 0 0 3px rgb(0 0 0 / 0.55); }
+html.dark [data-os="ios"] .tab-glass a[data-on] { color: #86dcb6; }
+html.dark [data-os="ios"] .tab-glass a svg { filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.5)); }
+html.dark [data-os="ios"] .tab-drop {
+  background: radial-gradient(120% 90% at 50% 0%, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.03) 60%, rgb(255 255 255 / 0.07));
+  box-shadow: 0 0 0 0.75px rgb(0 0 0 / 0.5), inset 0 0 0 1px rgb(255 255 255 / 0.4), inset 0 1.5px 2px rgb(255 255 255 / 0.35),
+    inset 0 -2px 6px -2px rgb(255 255 255 / 0.25), 0 2px 8px -2px rgb(0 0 0 / 0.4);
+}
+html.dark [data-os="ios"] .tab-drop::before { opacity: 0.6; }
+html.dark .tab-avatar { box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.45), 0 1px 4px rgb(0 0 0 / 0.4); }
+html.dark [data-os="ios"] .tab-glass a[data-on] .tab-avatar { box-shadow: 0 0 0 2px #86dcb6, 0 0 0 3.5px rgb(255 255 255 / 0.5); }
+html.dark .stb-knob { background: #faf8f3; }
+html.dark .pi-bar-tear { background: #faf8f3; }
+
+/* ---------- The two switches in the top bar ---------- */
+.theme-btn {
+  display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 50%;
+  color: var(--color-brand-600); background: rgb(18 73 59 / 0.07); -webkit-tap-highlight-color: transparent;
+  transition: background 0.2s, transform 0.2s;
+}
+.theme-btn:hover { background: rgb(18 73 59 / 0.12); }
+.theme-btn:active { transform: scale(0.92); }
+.theme-btn svg { width: 20px; height: 20px; }
+html.dark .theme-btn { color: var(--color-gold-300); background: rgb(255 255 255 / 0.07); }
+html.dark .theme-btn:hover { background: rgb(255 255 255 / 0.12); }
+.theme-btn:focus-visible, .veg-switch:focus-visible { outline: 2px solid var(--color-gold-400); outline-offset: 2px; }
+.sun { overflow: visible; }
+.sun .core { transition: r 0.5s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.sun .bite { transition: transform 0.5s cubic-bezier(0.3, 1.2, 0.5, 1); }
+.sun .rays { transform-origin: 12px 12px; transition: transform 0.5s cubic-bezier(0.3, 1.3, 0.5, 1), opacity 0.3s; }
+html.dark .sun .core { r: 8.5px; }
+html.dark .sun .bite { transform: translate(-8.5px, 7.5px); }
+html.dark .sun .rays { transform: rotate(90deg) scale(0.4); opacity: 0; }
+.sun-wrap { display: grid; transition: transform 0.6s cubic-bezier(0.3, 1.3, 0.5, 1); }
+html.dark .sun-wrap { transform: rotate(360deg); }
+
+.veg-switch { position: relative; display: flex; flex: none; flex-direction: column; align-items: center; gap: 2px; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+.veg-switch small { font: 800 8.5px/1 var(--font-inter), sans-serif; letter-spacing: 0.08em; color: var(--color-muted); transition: color 0.3s; }
+.veg-switch[aria-checked="true"] small { color: #15803d; }
+html.dark .veg-switch[aria-checked="true"] small { color: #4ade80; }
+.veg-track { position: relative; width: 46px; height: 24px; border-radius: 999px; background: #d5d9d6; box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.12); transition: background 0.35s; }
+html.dark .veg-track { background: #33403b; }
+.veg-switch[aria-checked="true"] .veg-track { background: #15803d; }
+.veg-knob {
+  position: absolute; top: 2px; left: 2px; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 0.3); transition: transform 0.45s cubic-bezier(0.3, 1.5, 0.5, 1), width 0.2s;
+}
+.veg-switch[aria-checked="true"] .veg-knob { transform: translateX(22px); }
+.veg-switch:active .veg-knob { width: 24px; }
+.veg-switch[aria-checked="true"]:active .veg-knob { transform: translateX(18px); }
+.veg-knob svg { width: 12px; height: 12px; transition: transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1), opacity 0.25s; }
+.veg-knob .mk-veg { position: absolute; transform: scale(0) rotate(-90deg); opacity: 0; }
+.veg-switch[aria-checked="true"] .mk-veg { transform: none; opacity: 1; }
+.veg-switch[aria-checked="true"] .mk-non { transform: scale(0) rotate(90deg); opacity: 0; }
+/* Turning Veg mode on: leaves burst from the switch and a green wash spreads over the screen. */
+.veg-leaf { position: absolute; left: 50%; top: 60%; z-index: 3; width: 9px; height: 9px; border-radius: 0 80% 0 80%; pointer-events: none; animation: veg-leaf 0.8s cubic-bezier(0.2, 0.7, 0.3, 1) forwards; }
+@keyframes veg-leaf {
+  0% { transform: translate(-50%, -50%) rotate(0) scale(0.4); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r)) scale(1); opacity: 0; }
+}
+.veg-wash {
+  position: fixed; z-index: 70; width: 40px; height: 40px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle, rgb(34 160 82 / 0.26), rgb(34 160 82 / 0.1) 60%, rgb(34 160 82 / 0) 72%);
+  transform: translate(-50%, -50%) scale(0); animation: veg-wash 0.9s ease-out forwards;
+}
+@keyframes veg-wash { 70% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(60); opacity: 0; } }
+.pref-toast {
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 76px); z-index: 70; display: flex; align-items: center; gap: 8px;
+  padding: 9px 15px; border-radius: 999px; background: #0f3d2e; color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap;
+  box-shadow: 0 8px 20px -6px rgb(0 0 0 / 0.35); pointer-events: none; opacity: 0; translate: -50% -14px;
+  transition: translate 0.4s cubic-bezier(0.3, 1.4, 0.5, 1), opacity 0.3s;
+}
+.pref-toast.show { opacity: 1; translate: -50% 0; }
+.pref-toast svg { width: 14px; height: 14px; }
+.veg-note { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 14px; background: rgb(21 128 61 / 0.1); color: #15803d; font-size: 13px; font-weight: 600; animation: veg-note 0.45s cubic-bezier(0.3, 1.2, 0.5, 1) both; }
+.veg-note svg { width: 15px; height: 15px; flex: none; }
+html.dark .veg-note { background: rgb(74 222 128 / 0.1); color: #4ade80; }
+@keyframes veg-note { from { opacity: 0; transform: translateY(-6px); } }
+/* Turning Veg mode off: the non-veg places come back in. */
+html.veg-back [data-food="nonveg"] { animation: veg-back 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.1) both; }
+@keyframes veg-back { from { opacity: 0; transform: scale(0.94) translateY(10px); } }
+
+/* Theme change: the new colours spread from the button in a circle (View Transitions). */
+html.vt-theme::view-transition-old(root), html.vt-theme::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+html.vt-theme::view-transition-new(root) { clip-path: circle(0 at var(--tx) var(--ty)); animation: theme-wipe 0.65s cubic-bezier(0.6, 0, 0.3, 1) forwards; }
+@keyframes theme-wipe { to { clip-path: circle(var(--tr) at var(--tx) var(--ty)); } }
+/* Veg mode: the places left behind slide up into the gaps. */
+html.vt-veg::view-transition-group(*) { animation-duration: 0.4s; animation-timing-function: cubic-bezier(0.3, 1, 0.4, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .sun *, .sun-wrap, .veg-knob, .veg-knob svg, .veg-note, .pref-toast { transition: none; animation: none; }
+}
+/* The smallest phones: slightly smaller buttons so the switches clear the logo. */
+@media (max-width: 359px) {
+  .theme-btn { width: 34px; height: 34px; }
+  .theme-btn svg { width: 18px; height: 18px; }
+}

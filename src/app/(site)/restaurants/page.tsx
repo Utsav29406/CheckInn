@@ -6,6 +6,8 @@ import { RestaurantCard } from "@/components/RestaurantCard";
 import { FilterSheet } from "@/components/FilterSheet";
 import { FoodMark } from "@/components/FoodMark";
 import type { FoodType } from "@/lib/types";
+import { getVegMode } from "@/lib/prefs";
+import { VegNote } from "@/components/VegNote";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Restaurants | CheckInn" };
@@ -14,9 +16,11 @@ type Search = { city?: string; cuisine?: string; q?: string; sort?: string; pric
 
 export default async function RestaurantsPage({ searchParams }: { searchParams: Promise<Search> }) {
   const sp = await searchParams;
-  const results = await searchRestaurants(sp);
+  // Veg mode on: pure veg only, whatever the link asked for.
+  const veg = await getVegMode();
+  const food = veg ? "veg" : sp.food === "veg" || sp.food === "nonveg" ? (sp.food as FoodType) : undefined;
+  const results = await searchRestaurants({ ...sp, food });
   const open = await getOpenSlots(results);
-  const food = sp.food === "veg" || sp.food === "nonveg" ? (sp.food as FoodType) : undefined;
   const heading = [food && FOOD_TYPES[food], sp.cuisine, sp.q && `"${sp.q}"`].filter(Boolean).join(" · ") || "Restaurants";
 
   /** Link to this page with some filters changed (undefined removes one). */
@@ -48,7 +52,7 @@ export default async function RestaurantsPage({ searchParams }: { searchParams: 
           <FilterSheet key={JSON.stringify(sp)} sp={sp} priceBands={Object.entries(PRICE_BANDS).map(([k, b]) => [k, b.label])} />
         </div>
         <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
-          {(["veg", "nonveg"] as const).map((t) => (
+          {!veg && (["veg", "nonveg"] as const).map((t) => (
             <Chip key={t} href={withParams({ food: food === t ? undefined : t })} on={food === t}>
               <FoodMark type={t} className="h-3.5 w-3.5" /> {FOOD_TYPES[t]}
             </Chip>
@@ -61,6 +65,7 @@ export default async function RestaurantsPage({ searchParams }: { searchParams: 
           ))}
         </div>
       </div>
+      {veg && <VegNote className="mt-4" />}
       <p className="mt-4 text-sm text-muted md:hidden">
         <b className="text-ink">{results.length} {results.length === 1 ? "place" : "places"}</b> {sp.q && <>for &ldquo;{sp.q}&rdquo; </>}in {sp.city || "all cities"}
       </p>
@@ -88,11 +93,17 @@ export default async function RestaurantsPage({ searchParams }: { searchParams: 
           <option value="">All cuisines</option>
           {CUISINES.map((c) => <option key={c.name}>{c.name}</option>)}
         </select>
-        <select name="food" defaultValue={food ?? ""} className="rounded-xl border border-black/10 px-4 py-2.5 outline-none focus:border-brand-500">
-          <option value="">Veg &amp; non-veg</option>
-          <option value="veg">Pure veg only</option>
-          <option value="nonveg">Non-veg</option>
-        </select>
+        {veg ? (
+          <select name="food" defaultValue="veg" disabled title="Veg mode is on" className="rounded-xl border border-black/10 px-4 py-2.5 outline-none">
+            <option value="veg">Pure veg only (Veg mode)</option>
+          </select>
+        ) : (
+          <select name="food" defaultValue={food ?? ""} className="rounded-xl border border-black/10 px-4 py-2.5 outline-none focus:border-brand-500">
+            <option value="">Veg &amp; non-veg</option>
+            <option value="veg">Pure veg only</option>
+            <option value="nonveg">Non-veg</option>
+          </select>
+        )}
         <select name="sort" defaultValue={sp.sort ?? ""} className="rounded-xl border border-black/10 px-4 py-2.5 outline-none focus:border-brand-500">
           <option value="">Recommended</option>
           <option value="rating">Top rated</option>

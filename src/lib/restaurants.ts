@@ -46,18 +46,21 @@ export async function searchRestaurants(f: RestaurantFilters) {
   );
 }
 
-export const getFeatured = () =>
-  query<Restaurant>("SELECT * FROM restaurants WHERE is_featured = TRUE ORDER BY rating DESC, reviews_count DESC, id LIMIT 8");
+/** veg: Veg mode is on, so only pure veg places. */
+const vegOnly = (veg?: boolean, and = "AND") => (veg ? ` ${and} food_type = 'veg'` : "");
 
-export const getTopOffers = () =>
-  query<Restaurant>("SELECT * FROM restaurants ORDER BY discount_percent DESC, rating DESC, id LIMIT 4");
+export const getFeatured = (veg?: boolean) =>
+  query<Restaurant>(`SELECT * FROM restaurants WHERE is_featured = TRUE${vegOnly(veg)} ORDER BY rating DESC, reviews_count DESC, id LIMIT 8`);
 
-export const getCityPopular = (city: string, limit = 5) =>
-  query<Restaurant>("SELECT * FROM restaurants WHERE city = $1 ORDER BY rating DESC, reviews_count DESC, id LIMIT $2", [city, limit]);
+export const getTopOffers = (veg?: boolean) =>
+  query<Restaurant>(`SELECT * FROM restaurants${vegOnly(veg, "WHERE")} ORDER BY discount_percent DESC, rating DESC, id LIMIT 4`);
 
-export const getCityOffers = (city: string) =>
+export const getCityPopular = (city: string, limit = 5, veg?: boolean) =>
+  query<Restaurant>(`SELECT * FROM restaurants WHERE city = $1${vegOnly(veg)} ORDER BY rating DESC, reviews_count DESC, id LIMIT $2`, [city, limit]);
+
+export const getCityOffers = (city: string, veg?: boolean) =>
   query<Restaurant>(
-    "SELECT * FROM restaurants WHERE city = $1 AND discount_percent > 0 ORDER BY discount_percent DESC, rating DESC, id LIMIT 6",
+    `SELECT * FROM restaurants WHERE city = $1 AND discount_percent > 0${vegOnly(veg)} ORDER BY discount_percent DESC, rating DESC, id LIMIT 6`,
     [city],
   );
 
@@ -66,9 +69,9 @@ export async function getRestaurant(slug: string) {
   return r ?? null;
 }
 
-export async function getSimilar(r: Restaurant) {
+export async function getSimilar(r: Restaurant, veg?: boolean) {
   return query<Restaurant>(
-    "SELECT * FROM restaurants WHERE city = $1 AND id <> $2 ORDER BY rating DESC, reviews_count DESC, id LIMIT 3",
+    `SELECT * FROM restaurants WHERE city = $1 AND id <> $2${vegOnly(veg)} ORDER BY rating DESC, reviews_count DESC, id LIMIT 3`,
     [r.city, r.id],
   );
 }

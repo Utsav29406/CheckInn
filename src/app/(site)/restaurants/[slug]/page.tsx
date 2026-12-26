@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ChevronLeft, Clock, IndianRupee, MapPin, Star, Utensils, Check, Share2, Leaf, Ticket } from "lucide-react";
+import { getVegMode } from "@/lib/prefs";
 import { getRestaurant, getSimilar, buildSlots, getOpenSlots } from "@/lib/restaurants";
 import { getCurrentUser } from "@/lib/auth";
 import { FOOD_TYPES, directionsUrl, inr, memberExtraDiscount } from "@/lib/constants";
@@ -32,7 +33,7 @@ export default async function RestaurantPage({
   const r = await getRestaurant(slug);
   if (!r) notFound();
   const user = await getCurrentUser();
-  const [similar, openSlots, coupons] = await Promise.all([getSimilar(r), getOpenSlots([r], 4), r.booking_fee > 0 ? getFestival().then((f) => getUsableCoupons(user?.id ?? null, offerFestival(f))) : []]);
+  const [similar, openSlots, coupons] = await Promise.all([getSimilar(r, await getVegMode()), getOpenSlots([r], 4), r.booking_fee > 0 ? getFestival().then((f) => getUsableCoupons(user?.id ?? null, offerFestival(f))) : []]);
   const open = openSlots[r.id];
   const hours =
     r.break_start && r.break_end

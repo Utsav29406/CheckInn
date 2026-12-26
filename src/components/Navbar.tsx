@@ -4,6 +4,8 @@ import { getRenderUser } from "@/lib/auth";
 import { logout } from "@/app/actions";
 import { Logo } from "./Logo";
 import { GoldLights } from "./diwali/Art";
+import { ThemeButton, VegSwitch } from "./PrefSwitches";
+import { getVegMode } from "@/lib/prefs";
 
 const LINKS = [
   { href: "/restaurants", label: "Restaurants" },
@@ -13,7 +15,7 @@ const LINKS = [
 
 /** festive: string lights hang under the bar while the Diwali theme is on. */
 export async function Navbar({ festive = false }: { festive?: boolean }) {
-  const user = await getRenderUser();
+  const [user, veg] = await Promise.all([getRenderUser(), getVegMode()]);
   const member = user && user.membership_tier !== "none";
   return (
     // pt: in the installed iPhone app the page runs up behind the clock, so the bar reaches up behind it (0 elsewhere).
@@ -28,7 +30,11 @@ export async function Navbar({ festive = false }: { festive?: boolean }) {
             </Link>
           ))}
         </div>
-        <div className="hidden items-center gap-3 md:flex">
+        {/* Veg mode and light/dark mode on every screen size; then sign-in (computers) or the Club crown (phones). */}
+        <div className="flex items-center gap-2 min-[360px]:gap-2.5 md:gap-3">
+          <VegSwitch initial={veg} />
+          <ThemeButton />
+          <div className="hidden items-center gap-3 md:flex">
           {user ? (
             <>
               <Link href="/account" title="Your profile" className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium transition hover:bg-sand hover:text-brand-600">
@@ -51,10 +57,13 @@ export async function Navbar({ festive = false }: { festive?: boolean }) {
               </Link>
             </>
           )}
+          </div>
+          <span className="md:hidden">
+            <Link href="/membership" aria-label="CheckInn Club" title="CheckInn Club" className="theme-btn">
+              <Crown className="h-5 w-5" />
+            </Link>
+          </span>
         </div>
-        <Link href="/membership" className="flex items-center gap-1.5 rounded-full bg-white/45 px-3.5 py-1.5 text-sm font-semibold text-brand-600 shadow-[inset_0_0_0_.5px_rgba(255,255,255,.9)] md:hidden">
-          <Crown className="h-4 w-4" /> Club
-        </Link>
       </nav>
       {festive && <GoldLights className="absolute inset-x-0 top-full" />}
     </header>

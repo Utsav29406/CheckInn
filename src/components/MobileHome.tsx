@@ -10,6 +10,7 @@ import { FoodMark } from "./FoodMark";
 import { InstallAppButton } from "./InstallApp";
 import { LogoMark } from "./Logo";
 import { Diya, Mandala, Sparkle } from "./diwali/Art";
+import { VegNote } from "./VegNote";
 
 /** Phone-only home screen (the desktop home is unchanged). */
 export function MobileHome({
@@ -17,12 +18,15 @@ export function MobileHome({
   offers,
   popular,
   open,
+  veg = false,
   festival,
 }: {
   city: string;
   offers: Restaurant[];
   popular: Restaurant[];
   open: Record<number, OpenSlots>;
+  /** Veg mode is on: the lists are pure veg already, so a note replaces the veg/non-veg chips. */
+  veg?: boolean;
   /** Set while the Diwali theme is on: the countdown line and the offers' last day. */
   festival?: { countdown: string; ends: string } | null;
 }) {
@@ -55,7 +59,8 @@ export function MobileHome({
           className="w-full bg-transparent py-3.5 text-base outline-none placeholder:text-muted ios:py-2 ios:text-[17px] ios:placeholder:text-[#8a8a8e]"
         />
       </form>
-      <div className="mx-4 mt-3 flex gap-2">
+      {veg && <VegNote className="mx-4 mt-3" />}
+      <div className={`mx-4 mt-3 flex gap-2 ${veg ? "hidden" : ""}`}>
         {(["veg", "nonveg"] as const).map((t) => (
           <Link key={t} href={`/restaurants?${q}&food=${t}`} className="flex items-center gap-1.5 rounded-full border border-black/10 bg-white px-3.5 py-1.5 text-[13px] font-semibold android:h-8 android:rounded-lg android:border-[#c2c9c4] android:bg-transparent android:py-0 android:text-sm android:font-medium ios:border-0 ios:font-medium">
             <FoodMark type={t} className="h-3.5 w-3.5" /> {FOOD_TYPES[t]}
@@ -102,7 +107,7 @@ export function MobileHome({
           <SectionHead title="Tonight's offers" href={`/restaurants?${q}&sort=offers`} />
           <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1">
             {offers.map((r) => (
-              <Link key={r.id} href={`/restaurants/${r.slug}`} className="w-62.5 shrink-0 snap-start overflow-hidden rounded-2xl bg-white ring-1 ring-black/5">
+              <Link key={r.id} href={`/restaurants/${r.slug}`} data-food={r.food_type} className="w-62.5 shrink-0 snap-start overflow-hidden rounded-2xl bg-white ring-1 ring-black/5">
                 <div className="relative h-32">
                   <SafeImage src={r.image_url} alt={r.name} className="h-full w-full object-cover" />
                   <span className="absolute left-2.5 top-2.5 rounded-lg bg-gold-300 px-2 py-1 text-[11px] font-bold text-brand-900">
@@ -126,7 +131,7 @@ export function MobileHome({
       <div className="grid gap-3 px-4">
         {popular.map((r) => {
           return (
-            <article key={r.id} className="grid grid-cols-[84px_minmax(0,1fr)] gap-3 rounded-2xl bg-white p-2.5 ring-1 ring-black/5">
+            <article key={r.id} data-food={r.food_type} className="grid grid-cols-[84px_minmax(0,1fr)] gap-3 rounded-2xl bg-white p-2.5 ring-1 ring-black/5">
               <Link href={`/restaurants/${r.slug}`} className="h-21 overflow-hidden rounded-xl">
                 <SafeImage src={r.image_url} alt={r.name} className="h-full w-full object-cover" />
               </Link>
