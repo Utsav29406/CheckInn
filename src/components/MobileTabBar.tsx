@@ -14,7 +14,7 @@ const TABS = [
 
 const EASE = "[transition-timing-function:cubic-bezier(.2,.8,.2,1)]";
 
-type Drag = { id: number; startX: number; grip: number; left: number; w: number; moved: boolean; x: number; lastX: number; lastT: number; v: number };
+type Drag = { id: number; startX: number; grip: number; left: number; w: number; moved: boolean; x: number; lastX: number; lastT: number; v: number; ry: number };
 
 /**
  * Phone-only floating bottom navigation. A pill slides to the tapped tab straight away, before the page has loaded.
@@ -23,6 +23,8 @@ type Drag = { id: number; startX: number; grip: number; left: number; w: number;
  * iPhone: a clear liquid-glass capsule (.tab-glass in globals.css) with a clear glass cover behind the chosen tab.
  * The cover can be dragged along the bar with a finger: it lifts out of the bar, follows the finger, stretches with
  * speed, and on release snaps to the nearest tab and opens it. A tap still works as before.
+ * iPhone extras: while dragged the lens leans in 3D the way it moves (faster = more), showing the side of the glass, and
+ * rocks back flat on release. When the tab changes, and once when the app opens, a beam of light sweeps across the bar.
  */
 export function MobileTabBar({ initial }: { initial?: string }) {
   const pathname = usePathname();
@@ -39,15 +41,44 @@ export function MobileTabBar({ initial }: { initial?: string }) {
   const nav = useRef<HTMLElement>(null);
   const slide = useRef<HTMLSpanElement>(null);
   const track = useRef<HTMLSpanElement>(null);
+  const glint = useRef<HTMLSpanElement>(null);
   const drag = useRef<Drag | null>(null);
   const justDragged = useRef(false);
   const last = useRef(index);
+
+  // iPhone: a beam of light sweeps across the bar (dir 1 = left to right), the rim flashing as it passes; the lens
+  // brightens for a moment as the beam reaches it.
+  const shine = (dir: number, at: number) => {
+    const g = glint.current;
+    if (!g || document.documentElement.dataset.os !== "ios" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const beam = g.firstElementChild as HTMLElement | null;
+    const rim = g.lastElementChild as HTMLElement | null;
+    if (!beam || !rim) return;
+    const o = { duration: 1100, easing: "cubic-bezier(.45,0,.2,1)" };
+    const [a, b] = dir > 0 ? ["-110%", "300%"] : ["300%", "-110%"];
+    beam.animate([{ transform: `translateX(${a}) skewX(-22deg)`, opacity: 1 }, { opacity: 1, offset: 0.85 }, { transform: `translateX(${b}) skewX(-22deg)`, opacity: 0 }], o);
+    rim.animate([{ backgroundPosition: dir > 0 ? "100% 0" : "0 0", opacity: 1 }, { opacity: 1, offset: 0.85 }, { backgroundPosition: dir > 0 ? "0 0" : "100% 0", opacity: 0 }], o);
+    if (at < 0) return;
+    const f = (at + 0.5) / 4;
+    drop.current?.animate([{ filter: "brightness(1)" }, { filter: "brightness(1.9) saturate(1.3)" }, { filter: "brightness(1)" }], {
+      duration: 420,
+      delay: Math.max(0, o.duration * (dir > 0 ? f : 1 - f) * 0.85 - 160),
+      easing: "ease-out",
+    });
+  };
+  // ...once when the app opens.
+  useEffect(() => {
+    if (hidden) return;
+    const t = setTimeout(() => shine(1, last.current), 700);
+    return () => clearTimeout(t);
+  }, []);
 
   // iPhone: the droplet stretches along its path, then wobbles to rest (further moves stretch more).
   useEffect(() => {
     const from = last.current;
     last.current = index;
     if (from < 0 || index < 0 || from === index || document.documentElement.dataset.os !== "ios") return;
+    shine(index > from ? 1 : -1, index);
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const stretch = 1 + 0.18 * Math.min(Math.abs(index - from), 2);
     drop.current?.animate(
@@ -78,7 +109,7 @@ export function MobileTabBar({ initial }: { initial?: string }) {
     const at = index * w;
     // Held on the cover: it keeps its grip. Held on another tab: the cover jumps under the finger once it moves.
     const grip = fx >= at && fx <= at + w ? fx - at : w / 2;
-    drag.current = { id: e.pointerId, startX: e.clientX, grip, left: r.left, w, moved: false, x: at, lastX: e.clientX, lastT: e.timeStamp, v: 0 };
+    drag.current = { id: e.pointerId, startX: e.clientX, grip, left: r.left, w, moved: false, x: at, lastX: e.clientX, lastT: e.timeStamp, v: 0, ry: 0 };
   };
 
   // One write per screen frame, so the cover moves smoothly however often the finger reports.
@@ -88,9 +119,22 @@ export function MobileTabBar({ initial }: { initial?: string }) {
     const d = drag.current;
     const el = slide.current;
     if (!d || !el) return;
+    // The finger stopped but is still down: the lens eases back to straight and flat.
+    if (performance.now() - d.lastT > 60) d.v *= 0.9;
     const k = Math.min(0.3, Math.abs(d.v) * 0.15); // stretches with speed, like liquid being pulled
     el.style.transform = `translate3d(${(d.x / d.w) * 100}%,0,0) scale(${1 + k},${1 - k / 2})`;
     magnify(d.x / d.w);
+    // 3D: the lens leans the way it moves, faster means more (up to 20°), tipped back a little so its side shows.
+    const ry = Math.max(-20, Math.min(20, d.v * -26));
+    tiltTo(ry, 8);
+    d.ry = ry;
+    if (Math.abs(d.v) > 0.01) frame.current = requestAnimationFrame(paint);
+  };
+  const tiltTo = (ry: number, rx: number) => {
+    const dr = drop.current;
+    if (!dr) return;
+    dr.style.setProperty("--ry", ry.toFixed(2));
+    dr.style.transform = ry || rx ? `perspective(340px) rotateX(${rx}deg) rotateY(${ry.toFixed(2)}deg)` : "";
   };
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
   // Like a drop of water: the icon under the lens grows up to 30%, shrinking back as the lens slides on to the next tab.
@@ -144,12 +188,24 @@ export function MobileTabBar({ initial }: { initial?: string }) {
     }
     magnify(null);
     setUnder(null);
-    if (n !== index) {
+    // Let go: the lens settles flat with a small rock, like setting a glass down (and wobbles if it moved to a new tab).
+    const ry = d.ry;
+    tiltTo(0, 0);
+    const p = "perspective(340px) ";
+    const [s1, s2] = n !== index ? ["scale(1.12,.88)", "scale(.96,1.05)"] : ["scale(1,1)", "scale(1,1)"];
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
       drop.current?.animate(
-        [{ transform: "scale(1,1)" }, { transform: "scale(1.12,.88)", offset: 0.35 }, { transform: "scale(.96,1.05)", offset: 0.7 }, { transform: "scale(1,1)" }],
-        { duration: 500, easing: "ease-out" },
+        [
+          { transform: `${p}rotateX(8deg) rotateY(${ry}deg) scale(1,1)` },
+          { transform: `${p}rotateX(-3deg) rotateY(${-ry * 0.35}deg) ${s1}`, offset: 0.35 },
+          { transform: `${p}rotateX(1deg) rotateY(${ry * 0.12}deg) ${s2}`, offset: 0.7 },
+          { transform: `${p}rotateX(0deg) rotateY(0deg) scale(1,1)` },
+        ],
+        { duration: 600, easing: "ease-out" },
       );
+    if (n !== index) {
       last.current = n; // the wobble above replaces the travel stretch
+      shine(n > index ? 1 : -1, n);
       setTapped({ from: pathname, index: n });
       router.push(TABS[n].href);
     }
@@ -196,10 +252,21 @@ export function MobileTabBar({ initial }: { initial?: string }) {
                 ref={drop}
                 data-press={pressed || undefined}
                 className="absolute top-2.5 left-1/2 h-8 w-14 -translate-x-1/2 frosted-pill tab-drop rounded-full ios:inset-0 ios:top-0 ios:left-0 ios:h-auto ios:w-auto ios:translate-x-0"
-              />
+              >
+                {/* iPhone: the side of the glass, seen when the lens tilts */}
+                <s />
+                <s />
+                <s />
+                <s />
+              </span>
             </span>
           </span>
         )}
+        {/* iPhone: the beam of light that sweeps across the bar */}
+        <span ref={glint} aria-hidden className="tab-glint">
+          <b />
+          <i />
+        </span>
         {TABS.map(({ href, label, icon: Icon }, i) => {
           const active = i === shown;
           // iPhone, signed in: the Profile tab shows the person's first letter in a circle instead of the person icon.
