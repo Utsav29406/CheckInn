@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useColorScheme } from "react-native";
+import { Appearance, useColorScheme } from "react-native";
 import * as SecureStore from "expo-secure-store";
 
 /** CheckInn's colours, the same as the website's. */
@@ -88,6 +88,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       .then((v) => (v === "light" || v === "dark") && setPicked(v))
       .catch(() => {});
   }, []);
+
+  // The phone's own parts (tab bar glass, blur, pickers) follow the app's choice too, not only the phone setting.
+  useEffect(() => {
+    Appearance.setColorScheme(picked ?? "unspecified");
+  }, [picked]);
 
   const isDark = (picked ?? system) === "dark";
   const toggle = useCallback(() => {

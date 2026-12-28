@@ -60,7 +60,7 @@ export default function Home() {
     }, [data]),
   );
 
-  const explore = (params: Record<string, string>) => router.navigate({ pathname: "/explore", params: { city, ...params } });
+  const explore = (params: Record<string, string>) => router.navigate({ pathname: "/explore", params: { city, ...params, at: String(Date.now()) } });
   const enterBack = (food: string) => (back && food === "nonveg" ? vegBack : undefined);
   const leave = (food: string, i: number) => (veg && food === "nonveg" ? vegFold(i) : undefined);
 

@@ -46,9 +46,13 @@ export function FxProvider({ children }: { children: ReactNode }) {
   const t = useTheme();
   const toggle = useThemeToggle();
   const toggleRef = useRef(toggle);
+  const darkRef = useRef(t.dark);
   useEffect(() => {
     toggleRef.current = toggle;
-  }, [toggle]);
+    darkRef.current = t.dark;
+  }, [toggle, t.dark]);
+  const wipeCovered = useCallback(() => toggleRef.current(), []);
+  const wipeEnd = useCallback(() => setWipe(null), []);
 
   const value = useMemo<Fx>(
     () => ({
@@ -56,7 +60,7 @@ export function FxProvider({ children }: { children: ReactNode }) {
       wash: (x, y) => setWashes((w) => [...w, { id: ++n.current, x, y }]),
       confetti: (x, y, w) => setBlasts((b) => [...b, { id: ++n.current, x, y, w }]),
       welcome: (name, line = "You're signed in to CheckInn") => setHello({ id: ++n.current, name, line }),
-      themeWipe: (x, y) => setWipe({ id: ++n.current, x, y, color: "" }),
+      themeWipe: (x, y) => setWipe((cur) => cur ?? { id: ++n.current, x, y, color: darkRef.current ? "#faf8f3" : "#0c1311" }),
     }),
     [],
   );
@@ -78,9 +82,9 @@ export function FxProvider({ children }: { children: ReactNode }) {
             key={wipe.id}
             x={wipe.x}
             y={wipe.y}
-            color={t.dark ? "#faf8f3" : "#0c1311"}
-            onCovered={() => toggleRef.current()}
-            onEnd={() => setWipe(null)}
+            color={wipe.color}
+            onCovered={wipeCovered}
+            onEnd={wipeEnd}
           />
         )}
       </View>
@@ -335,13 +339,15 @@ function ThemeWipe({ x, y, color, onCovered, onEnd }: { x: number; y: number; co
   const r = Math.hypot(Math.max(x, W - x), Math.max(y, H - y));
   const p = useSharedValue(0);
   const fade = useSharedValue(1);
+  // Runs once: the theme switch re-renders everything, which must not restart (and so undo) the wipe.
   useEffect(() => {
     p.set(withTiming(1, { duration: 650, easing: Easing.bezier(0.6, 0, 0.3, 1) }, (d) => {
       if (!d) return;
       runOnJS(onCovered)();
       fade.set(withDelay(60, withTiming(0, { duration: 260 }, (d2) => d2 && runOnJS(onEnd)())));
     }));
-  }, [p, fade, onCovered, onEnd]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const style = useAnimatedStyle(() => ({ opacity: fade.value, transform: [{ scale: Math.max(0.001, p.value) }] }));
   return <Animated.View pointerEvents="none" style={[{ position: "absolute", left: x - r, top: y - r, width: r * 2, height: r * 2, borderRadius: r, backgroundColor: color }, style]} />;
 }

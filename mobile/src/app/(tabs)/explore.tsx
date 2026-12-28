@@ -39,7 +39,7 @@ export default function Explore() {
   const insets = useSafeAreaInsets();
   const top = useTopBarHeight();
   const { veg } = useSession();
-  const params = useLocalSearchParams<Partial<Filters>>();
+  const params = useLocalSearchParams<Partial<Filters> & { at?: string }>();
   const [f, setF] = useState<Filters>(EMPTY);
   const [typed, setTyped] = useState("");
   const [list, setList] = useState<{ key: string; items: Item[] } | null>(null);
@@ -48,7 +48,7 @@ export default function Explore() {
   const [sheet, setSheet] = useState(false);
 
   // Home's search box, cuisines and "See all" open this tab with filters set (adjusted while rendering).
-  const fromHome = JSON.stringify([params.city, params.q, params.cuisine, params.sort, params.food, params.price]);
+  const fromHome = JSON.stringify([params.at, params.city, params.q, params.cuisine, params.sort, params.food, params.price]); // `at`: every tap on Home counts, even the same one twice
   const [applied, setApplied] = useState("");
   if (fromHome !== applied) {
     setApplied(fromHome);
