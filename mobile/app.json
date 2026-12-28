@@ -26,11 +26,9 @@
     "plugins": [
       "expo-router",
       "expo-web-browser",
-      "expo-font"
+      "expo-font",
+      "expo-secure-store"
     ],
-    "scheme": "checkinn",
-    "experiments": {
-      "typedRoutes": true
-    }
+    "scheme": "checkinn"
   }
 }

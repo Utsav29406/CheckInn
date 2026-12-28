@@ -3,20 +3,22 @@ import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleS
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
+import { router } from "expo-router";
 import Ionicons from "@expo/vector-icons/Ionicons";
-import { SITE, fmtTime, getHome, img, inr, type Card, type HomeData, type OpenSlots } from "../lib/api";
-import { brand, fonts, useTheme, type Theme } from "../lib/theme";
-import { FoodMark } from "../components/FoodMark";
+import { SITE, fmtTime, getHome, img, inr, type Card, type HomeData, type OpenSlots } from "../../lib/api";
+import { brand, fonts, useTheme, type Theme } from "../../lib/theme";
+import { useSession } from "../../lib/session";
+import { FoodMark } from "../../components/FoodMark";
 
-/** Until the app has its own screens for these, they open the website inside the app. */
-const open = (path: string) => WebBrowser.openBrowserAsync(SITE + path, { controlsColor: brand[600] });
+/** Pages the app has no screen for yet open the website inside the app. */
+const openWeb = (path: string) => WebBrowser.openBrowserAsync(SITE + path, { controlsColor: brand[600] });
+const explore = (params: Record<string, string>) => router.navigate({ pathname: "/explore", params });
 
 export default function Home() {
   const t = useTheme();
   const s = styles(t);
   const insets = useSafeAreaInsets();
-  const [city, setCity] = useState("Ahmedabad");
-  const [veg, setVeg] = useState(false);
+  const { city, setCity, veg, setVeg } = useSession();
   const [data, setData] = useState<HomeData | null>(null);
   const [error, setError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -49,12 +51,10 @@ export default function Home() {
     setRefreshing(false);
   };
 
-  const cityQ = `city=${encodeURIComponent(city)}`;
-
   return (
     <View style={s.screen}>
       <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32 }}
+        contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 100 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.accent} />}
         keyboardShouldPersistTaps="handled"
       >
@@ -82,7 +82,7 @@ export default function Home() {
             placeholder="Restaurants, cuisines or areas"
             placeholderTextColor={t.muted}
             returnKeyType="search"
-            onSubmitEditing={() => q.trim() && open(`/restaurants?${cityQ}&q=${encodeURIComponent(q.trim())}`)}
+            onSubmitEditing={() => q.trim() && explore({ q: q.trim() })}
             style={s.searchInput}
           />
         </View>
@@ -101,7 +101,7 @@ export default function Home() {
           <>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.cuisines}>
               {data.cuisines.map((c) => (
-                <Pressable key={c.name} onPress={() => open(`/restaurants?${cityQ}&cuisine=${encodeURIComponent(c.name)}`)} style={s.cuisine}>
+                <Pressable key={c.name} onPress={() => explore({ cuisine: c.name })} style={s.cuisine}>
                   <Image source={c.image} style={s.cuisineImg} contentFit="cover" transition={200} />
                   <Text style={s.cuisineText} numberOfLines={2}>
                     {c.name}
@@ -112,7 +112,7 @@ export default function Home() {
 
             {data.offers.length > 0 && (
               <>
-                <SectionHead t={t} title="Tonight's offers" onSee={() => open(`/restaurants?${cityQ}&sort=offers`)} />
+                <SectionHead t={t} title="Tonight's offers" onSee={() => explore({ sort: "offers" })} />
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={262} decelerationRate="fast" contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
                   {data.offers.map((r) => (
                     <OfferCard key={r.id} r={r} t={t} />
@@ -121,7 +121,7 @@ export default function Home() {
               </>
             )}
 
-            <SectionHead t={t} title={`Popular in ${data.city}`} onSee={() => open(`/restaurants?${cityQ}&sort=rating`)} />
+            <SectionHead t={t} title={`Popular in ${data.city}`} onSee={() => explore({ sort: "rating" })} />
             <View style={{ paddingHorizontal: 16, gap: 12 }}>
               {data.popular.map((r) => (
                 <PopularRow key={r.id} r={r} t={t} />
@@ -129,7 +129,7 @@ export default function Home() {
               {data.popular.length === 0 && <Text style={s.muted}>{veg ? `No pure veg restaurants in ${data.city} yet.` : `No restaurants in ${data.city} yet.`}</Text>}
             </View>
 
-            <Pressable onPress={() => open("/membership")} style={s.club}>
+            <Pressable onPress={() => openWeb("/membership")} style={s.club}>
               <Ionicons name="diamond" size={26} color={brand.gold400} style={{ position: "absolute", right: 18, top: 18 }} />
               <Text style={s.eyebrow}>CHECKINN CLUB</Text>
               <Text style={s.clubTitle}>Up to 15% extra off at partner restaurants</Text>
@@ -180,7 +180,7 @@ function SectionHead({ t, title, onSee }: { t: Theme; title: string; onSee: () =
 function OfferCard({ r, t }: { r: Card; t: Theme }) {
   const s = styles(t);
   return (
-    <Pressable onPress={() => open(`/restaurants/${r.slug}`)} style={s.offer}>
+    <Pressable onPress={() => router.push(`/restaurant/${r.slug}`)} style={s.offer}>
       <Image source={img(r.image_url)} style={{ height: 128 }} contentFit="cover" transition={200} />
       <View style={s.badge}>
         <Text style={s.badgeText}>Flat {r.discount_percent}% off</Text>
@@ -202,11 +202,11 @@ function PopularRow({ r, t }: { r: Card & { open: OpenSlots | null }; t: Theme }
   const s = styles(t);
   return (
     <View style={s.popular}>
-      <Pressable onPress={() => open(`/restaurants/${r.slug}`)}>
+      <Pressable onPress={() => router.push(`/restaurant/${r.slug}`)}>
         <Image source={img(r.image_url)} style={s.popularImg} contentFit="cover" transition={200} />
       </Pressable>
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Pressable onPress={() => open(`/restaurants/${r.slug}`)}>
+        <Pressable onPress={() => router.push(`/restaurant/${r.slug}`)}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
             <FoodMark type={r.food_type} />
             <Text style={[s.name, { flex: 1 }]} numberOfLines={1}>
@@ -223,7 +223,7 @@ function PopularRow({ r, t }: { r: Card & { open: OpenSlots | null }; t: Theme }
         {r.open && r.open.slots.length > 0 && (
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
             {r.open.slots.map((slot) => (
-              <Pressable key={slot} onPress={() => open(`/restaurants/${r.slug}?date=${r.open!.date}&slot=${slot}`)} style={({ pressed }) => [s.slot, pressed && { backgroundColor: t.accent }]}>
+              <Pressable key={slot} onPress={() => router.push({ pathname: "/book/[slug]", params: { slug: r.slug, date: r.open!.date, slot } })} style={({ pressed }) => [s.slot, pressed && { backgroundColor: t.accent }]}>
                 {({ pressed }) => <Text style={[s.slotText, pressed && { color: t.card }]}>{fmtTime(slot)}</Text>}
               </Pressable>
             ))}
