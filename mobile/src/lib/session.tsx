@@ -28,7 +28,7 @@ interface Session {
   /** Google's page in a secure browser sheet: the app's token, or null if it was closed. */
   googleToken: () => Promise<string | null>;
   /** The sign-in screen got a token: keep it, show the welcome card and close the screen. */
-  finishSignIn: (token: string) => Promise<boolean>;
+  finishSignIn: (token: string, close?: boolean) => Promise<boolean>;
   /** The sign-in screen closed without signing in. */
   endSignIn: () => void;
   signOut: () => Promise<void>;
@@ -115,12 +115,12 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const finishSignIn = useCallback(
-    async (t: string) => {
+    async (t: string, close = true) => {
       await SecureStore.setItemAsync(TOKEN, t);
       setToken(t);
       const u = await loadUser(t);
       if (!u) return false;
-      if (router.canGoBack()) router.back();
+      if (close && router.canGoBack()) router.back();
       // The welcome card, as on the website after signing in.
       fx.welcome(u.name);
       settle(true);
