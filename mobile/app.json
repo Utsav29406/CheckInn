@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "CheckInn",
+    "slug": "checkinn",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.checkinn"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#061F19",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "app.checkinn"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-web-browser",
+      "expo-font"
+    ],
+    "scheme": "checkinn",
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
