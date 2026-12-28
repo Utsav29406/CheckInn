@@ -1,10 +1,11 @@
 import "server-only";
 import { randomBytes } from "node:crypto";
 import { query, transaction } from "./db";
-import { HOLDS_SEAT, buildSlots } from "./restaurants";
-import { BOOKING_LIMIT, recentAttempts, recordAttempt } from "./limits";
+import { HOLDS_SEAT, PAYMENT_HOLD_MINUTES, buildSlots } from "./restaurants";
+import { BOOKING_LIMIT, clientIp, forgetLatestAttempt, recentAttempts, recordAttempt } from "./limits";
 import { memberExtraDiscount } from "./constants";
-import { bestCoupon } from "./offers";
+import { awardScratchCard, bestCoupon } from "./offers";
+import { decideCheckInnPay, type CheckInnPayBody } from "./checkinnpay";
 import { getFestival, offerFestival } from "./festival";
 import { addDays, isRealDate, nowInIndia } from "./time";
 import type { Restaurant, User } from "./types";
@@ -172,4 +173,53 @@ export async function cancelUpcomingBooking(code: string, viaEmail: boolean, use
     [code, now.date, viaEmail, userId, Math.floor(now.minutes / 60), now.minutes % 60],
   );
   return cancelled.length > 0;
+}
+
+/**
+ * Pays a table held for payment ("Pay now") through CheckInn Pay, the demo gateway: the website and the app both use
+ * this, so they follow the same rules. With `userId`, only that guest's own booking can be paid. Confirms the table and
+ * awards the scratch card; the caller sends the confirmation.
+ */
+export async function payPendingBooking(code: string, body: CheckInnPayBody, userId: number | null): Promise<{ paid: boolean; error?: string; invalid?: boolean }> {
+  const decided = decideCheckInnPay(body);
+  if ("error" in decided) return { paid: false, ...decided };
+  const outcome = await transaction(async (client) => {
+    const {
+      rows: [b],
+    } = await client.query<{ status: string; payment_status: string; held: boolean; user_id: number | null }>(
+      // 30 seconds inside the seat hold (lib/restaurants), so a payment right at the end can't land after someone else
+      // has been given the same seats.
+      `SELECT status, payment_status, user_id, created_at > now() - interval '${PAYMENT_HOLD_MINUTES} minutes' + interval '30 seconds' AS held FROM bookings WHERE code = $1 FOR UPDATE`,
+      [code],
+    );
+    if (!b || b.status !== "pending" || b.payment_status !== "pending") return "gone";
+    if (userId !== null && Number(b.user_id) !== userId) return "gone";
+    // The hold ran out: the seats and offer may have gone to someone else, so release it rather than take the payment.
+    if (!b.held) {
+      await client.query("UPDATE bookings SET status = 'cancelled' WHERE code = $1", [code]);
+      return "expired";
+    }
+    await client.query("UPDATE bookings SET status = 'confirmed', payment_status = 'paid', payment_ref = $2 WHERE code = $1", [code, decided.ref]);
+    await awardScratchCard(client, code);
+    return "paid";
+  });
+  if (outcome === "gone") return { paid: false, error: "This booking was released. Close this window and book again." };
+  if (outcome === "expired") return { paid: false, error: `The ${PAYMENT_HOLD_MINUTES}-minute hold on this table ran out, so nothing was charged. Please book again.` };
+  return { paid: true };
+}
+
+/** The guest closed the payment window without paying: free the seats straight away. With `userId`, only their own. */
+export async function releasePendingBooking(code: string, userId: number | null): Promise<{ confirmed: boolean }> {
+  const released = await query(
+    "UPDATE bookings SET status = 'cancelled' WHERE code = $1 AND status = 'pending' AND payment_status = 'pending' AND ($2::int IS NULL OR user_id = $2) RETURNING code",
+    [code, userId],
+  );
+  // An unpaid try isn't a table, so it gives back its place in the connection's hourly booking limit.
+  if (released.length) {
+    await forgetLatestAttempt("booking-ip", await clientIp());
+    return { confirmed: false };
+  }
+  // Not released: the payment may have gone through although its reply never reached the phone.
+  const [b] = await query<{ status: string }>("SELECT status FROM bookings WHERE code = $1 AND ($2::int IS NULL OR user_id = $2)", [code, userId]);
+  return { confirmed: b?.status === "confirmed" };
 }

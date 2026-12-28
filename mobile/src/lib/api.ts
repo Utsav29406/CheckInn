@@ -50,6 +50,8 @@ export interface RestaurantDetail {
     hours: string[];
   };
   coupons: Coupon[];
+  /** The fee can be paid now through CheckInn Pay (the demo gateway), as on the website. */
+  payNow?: boolean;
   slots: string[];
   open: OpenSlots | null;
   now: { date: string; minutes: number };

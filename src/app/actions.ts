@@ -10,16 +10,17 @@ import { PUSH_COOKIE, pushBookingConfirmed, unlinkPushDevice } from "@/lib/push"
 import { db, query, transaction } from "@/lib/db";
 import { destroySession, getCurrentUser, safeNext, validBookingToken } from "@/lib/auth";
 import { beginSignIn } from "@/lib/twostep";
-import { cancelUpcomingBooking, isEmail, isName, isPhone, placeBooking } from "@/lib/booking-core";
+import { cancelUpcomingBooking, isEmail, isName, isPhone, payPendingBooking, placeBooking, releasePendingBooking } from "@/lib/booking-core";
 import { HOLDS_SEAT, PAYMENT_HOLD_MINUTES } from "@/lib/restaurants";
 import { upiDemo, upiEnabled, upiId, upiLink } from "@/lib/payments";
-import { TEST, UPI_APPS, upiPayLink, cardBrand, cardDeclined, cardProblem, digits, upiDeclined, upiValid } from "@/lib/checkinnpay";
+import { decideCheckInnPay, upiPayLink, type CheckInnPayBody } from "@/lib/checkinnpay";
+export type { CheckInnPayBody } from "@/lib/checkinnpay";
 import { sendBookingConfirmation, sendCancellationEmails, sendListingReceived, sendLockoutAlert, sendMembershipDecision, sendMembershipPaymentReceived } from "@/lib/email";
 import { LOGIN_LIMIT, clearAttempts, clientIp, forgetLatestAttempt, onceADay, recentAttempts, recordAttempt, requestSummary } from "@/lib/limits";
 import { CITIES, PLANS } from "@/lib/constants";
 import { parseLocation, savePhoto } from "@/lib/images";
 import { findOrCreateGoogleUser, googleConfig, verifyGoogleCredential } from "@/lib/google";
-import { awardScratchCard, scratchCard } from "@/lib/offers";
+import { scratchCard } from "@/lib/offers";
 import { getFestival, offerFestival } from "@/lib/festival";
 import { nowInIndia } from "@/lib/time";
 import type { Coupon, ScratchReveal } from "@/lib/types";
@@ -213,29 +214,8 @@ export async function submitUtr(code: string, utr: string): Promise<FormState> {
  */
 export async function payBooking(code: string, body: CheckInnPayBody): Promise<{ paid: boolean; error?: string; invalid?: boolean }> {
   if (!upiDemo()) return { paid: false, error: "CheckInn Pay is off. Please pay by UPI." };
-  const decided = decideCheckInnPay(body);
-  if ("error" in decided) return { paid: false, ...decided };
-  const outcome = await transaction(async (client) => {
-    const {
-      rows: [b],
-    } = await client.query<{ status: string; payment_status: string; held: boolean }>(
-      // 30 seconds inside the seat hold (lib/restaurants), so a payment right at the end can't land after someone else
-      // has been given the same seats.
-      `SELECT status, payment_status, created_at > now() - interval '${PAYMENT_HOLD_MINUTES} minutes' + interval '30 seconds' AS held FROM bookings WHERE code = $1 FOR UPDATE`,
-      [code],
-    );
-    if (!b || b.status !== "pending" || b.payment_status !== "pending") return "gone";
-    // The hold ran out: the seats and offer may have gone to someone else, so release it rather than take the payment.
-    if (!b.held) {
-      await client.query("UPDATE bookings SET status = 'cancelled' WHERE code = $1", [code]);
-      return "expired";
-    }
-    await client.query("UPDATE bookings SET status = 'confirmed', payment_status = 'paid', payment_ref = $2 WHERE code = $1", [code, decided.ref]);
-    await awardScratchCard(client, code);
-    return "paid";
-  });
-  if (outcome === "gone") return { paid: false, error: "This booking was released. Close this window and book again." };
-  if (outcome === "expired") return { paid: false, error: `The ${PAYMENT_HOLD_MINUTES}-minute hold on this table ran out, so nothing was charged. Please book again.` };
+  const result = await payPendingBooking(code, body, null);
+  if (!result.paid) return result;
   const pushDevice = (await cookies()).get(PUSH_COOKIE)?.value;
   after(() => Promise.all([sendBookingConfirmation(code), pushBookingConfirmed(code, pushDevice)]));
   revalidatePath("/bookings");
@@ -244,15 +224,7 @@ export async function payBooking(code: string, body: CheckInnPayBody): Promise<{
 
 /** The guest closed the UPI QR without paying: free the seats straight away. */
 export async function releaseBooking(code: string): Promise<{ confirmed: boolean }> {
-  const released = await query("UPDATE bookings SET status = 'cancelled' WHERE code = $1 AND status = 'pending' AND payment_status = 'pending' RETURNING code", [code]);
-  // An unpaid try isn't a table, so it gives back its place in the connection's hourly booking limit.
-  if (released.length) {
-    await forgetLatestAttempt("booking-ip", await clientIp());
-    return { confirmed: false };
-  }
-  // Not released: the payment may have gone through although its reply never reached the phone.
-  const [b] = await query<{ status: string }>("SELECT status FROM bookings WHERE code = $1", [code]);
-  return { confirmed: b?.status === "confirmed" };
+  return releasePendingBooking(code, null);
 }
 
 /** The booking's owner, or anyone with the signed link from the confirmation email, can cancel an upcoming table. */
@@ -320,40 +292,6 @@ export async function startMembership(tier: string): Promise<{ checkout?: Member
   const link = upiDemo() ? upiPayLink(`M${row.id}`, plan.price, note) : upiLink(plan.price, note);
   const qr = await QRCode.toString(link, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#061f19", light: "#ffffff" } });
   return { checkout: { id: row.id, plan: plan.name, amount: plan.price, upiId: upiId(), link, qr, demo: upiDemo() } };
-}
-
-/** What CheckInn Pay's window sends: card details with the OTP, or how UPI was paid. */
-export type CheckInnPayBody =
-  | { method: "card"; card: { number: string; expiry: string; cvv: string; otp: string } }
-  | { method: "upi"; upi: { qr?: boolean; app?: string; vpa?: string; simulate?: "decline" } };
-
-/**
- * CheckInn Pay's bank: decides a payment from the details entered (lib/checkinnpay has the test cards, UPI IDs and OTP).
- * No money moves; card numbers are checked and dropped, only the last four go into the reference.
- */
-function decideCheckInnPay(body: CheckInnPayBody): { ref: string } | { error: string; invalid?: boolean } {
-  const stamp = Date.now().toString(36).toUpperCase();
-  let ref: string;
-  if (body?.method === "card") {
-    const card = { number: String(body.card?.number ?? ""), expiry: String(body.card?.expiry ?? ""), cvv: String(body.card?.cvv ?? "") };
-    const problem = cardProblem(card);
-    if (problem) return { invalid: true, error: problem };
-    if (String(body.card?.otp ?? "") !== TEST.otp) return { error: "Incorrect OTP. The payment was not made." };
-    if (cardDeclined(card.number)) return { error: "Your bank declined this card. No money was taken." };
-    ref = `CPAY-CARD-${(cardBrand(card.number) ?? "CARD").toUpperCase()}-${digits(card.number).slice(-4)}-${stamp}`;
-  } else if (body?.method === "upi" && (body.upi?.qr === true || UPI_APPS.some((a) => a.id === body.upi?.app))) {
-    // Scanned QR (laptop) or a hand-off to a UPI app (phone): "I've paid" stands for the app confirming.
-    if (body.upi.simulate === "decline") return { error: "The payment was not completed in the UPI app. No money was taken." };
-    ref = body.upi.qr === true ? `CPAY-UPI-QR-${stamp}` : `CPAY-UPI-APP-${stamp}`;
-  } else if (body?.method === "upi") {
-    const vpa = String(body.upi?.vpa ?? "").trim().toLowerCase();
-    if (!upiValid(vpa)) return { invalid: true, error: "Check the UPI ID." };
-    if (upiDeclined(vpa)) return { error: "The payment request was declined in the UPI app." };
-    ref = `CPAY-UPI-${stamp}`;
-  } else {
-    return { invalid: true, error: "Choose card or UPI." };
-  }
-  return { ref };
 }
 
 /**

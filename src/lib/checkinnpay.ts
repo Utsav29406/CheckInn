@@ -124,3 +124,37 @@ export function cardDeclined(number: string): boolean {
 export function upiDeclined(vpa: string): boolean {
   return vpa.trim().toLowerCase() === TEST.upiDecline;
 }
+
+/** What CheckInn Pay's window sends: card details with the OTP, or how UPI was paid. */
+export type CheckInnPayBody =
+  | { method: "card"; card: { number: string; expiry: string; cvv: string; otp: string } }
+  | { method: "upi"; upi: { qr?: boolean; app?: string; vpa?: string; simulate?: "decline" } };
+
+/**
+ * CheckInn Pay's bank: decides a payment from the details entered (lib/checkinnpay has the test cards, UPI IDs and OTP).
+ * No money moves; card numbers are checked and dropped, only the last four go into the reference.
+ */
+export function decideCheckInnPay(body: CheckInnPayBody): { ref: string } | { error: string; invalid?: boolean } {
+  const stamp = Date.now().toString(36).toUpperCase();
+  let ref: string;
+  if (body?.method === "card") {
+    const card = { number: String(body.card?.number ?? ""), expiry: String(body.card?.expiry ?? ""), cvv: String(body.card?.cvv ?? "") };
+    const problem = cardProblem(card);
+    if (problem) return { invalid: true, error: problem };
+    if (String(body.card?.otp ?? "") !== TEST.otp) return { error: "Incorrect OTP. The payment was not made." };
+    if (cardDeclined(card.number)) return { error: "Your bank declined this card. No money was taken." };
+    ref = `CPAY-CARD-${(cardBrand(card.number) ?? "CARD").toUpperCase()}-${digits(card.number).slice(-4)}-${stamp}`;
+  } else if (body?.method === "upi" && (body.upi?.qr === true || UPI_APPS.some((a) => a.id === body.upi?.app))) {
+    // Scanned QR (laptop) or a hand-off to a UPI app (phone): "I've paid" stands for the app confirming.
+    if (body.upi.simulate === "decline") return { error: "The payment was not completed in the UPI app. No money was taken." };
+    ref = body.upi.qr === true ? `CPAY-UPI-QR-${stamp}` : `CPAY-UPI-APP-${stamp}`;
+  } else if (body?.method === "upi") {
+    const vpa = String(body.upi?.vpa ?? "").trim().toLowerCase();
+    if (!upiValid(vpa)) return { invalid: true, error: "Check the UPI ID." };
+    if (upiDeclined(vpa)) return { error: "The payment request was declined in the UPI app." };
+    ref = `CPAY-UPI-${stamp}`;
+  } else {
+    return { invalid: true, error: "Choose card or UPI." };
+  }
+  return { ref };
+}

@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AppWindow, AtSign, Check, ChevronRight, CreditCard, Loader2, Lock, QrCode, ShieldCheck, Smartphone, X, XCircle } from "lucide-react";
-import type { CheckInnPayBody } from "@/app/actions";
 import { inr } from "@/lib/constants";
 import {
   cardBrand,
@@ -15,6 +14,7 @@ import {
   TEST,
   UPI_APPS,
   upiValid,
+  type CheckInnPayBody,
   type CheckInnPayMethod,
   type UpiAppId,
 } from "@/lib/checkinnpay";

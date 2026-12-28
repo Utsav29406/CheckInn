@@ -4,6 +4,7 @@ import { memberExtraDiscount } from "@/lib/constants";
 import { fmtTime, nowInIndia } from "@/lib/time";
 import { getUsableCoupons } from "@/lib/offers";
 import { getFestival, offerFestival } from "@/lib/festival";
+import { upiDemo } from "@/lib/payments";
 import { json, toCard } from "@/lib/app-api";
 
 export const dynamic = "force-dynamic";
@@ -48,5 +49,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ slug: st
       min_guests: c.min_guests,
       mine: c.user_id !== null,
     })),
+    // The fee can be paid now through CheckInn Pay (the demo gateway) while no real UPI ID is set, as on the website.
+    payNow: upiDemo(),
   });
 }

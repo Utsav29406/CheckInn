@@ -9,6 +9,7 @@ import { useSession } from "../lib/session";
 import { useFx } from "./Fx";
 import { Icon } from "./Icon";
 import { SlideToBook } from "./SlideToBook";
+import { CheckInnPay } from "./CheckInnPay";
 import { Segmented, SlideUp, Spinner } from "./ui";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -37,6 +38,10 @@ export function BookingSheet({ open, onClose, d, initialDate, initialSlot }: { o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  // The guest's choice for the fee, as on the website: pay now (CheckInn Pay) or at the restaurant (the default).
+  const [payChoice, setPayChoice] = useState<"now" | "venue">("venue");
+  // A table held for payment while the CheckInn Pay window is open.
+  const [payment, setPayment] = useState<{ code: string; amount: number } | null>(null);
 
   // An open-table chip picked again while the sheet is closed: start on that time.
   const [seed, setSeed] = useState(`${initialDate}|${initialSlot}`);
@@ -94,6 +99,7 @@ export function BookingSheet({ open, onClose, d, initialDate, initialSlot }: { o
   const coupon = eligible.find((c) => c.code === picked) ?? eligible[0] ?? null;
   const off = coupon ? couponDiscount(coupon, fee) : 0;
   const toPay = fee - off;
+  const payNow = Boolean(d.payNow) && payChoice === "now" && toPay > 0;
 
   // Celebrate each offer once it's on screen: when the sheet first shows it, and whenever another one is applied.
   const offerBox = useRef<HostInstance>(null);
@@ -112,20 +118,37 @@ export function BookingSheet({ open, onClose, d, initialDate, initialSlot }: { o
     }
     setBusy(true);
     try {
-      const { code } = await api<{ code: string }>("/api/app/bookings", {
+      const res = await api<{ code: string; pay?: { amount: number; holdMinutes: number } }>("/api/app/bookings", {
         token,
         method: "POST",
-        body: { restaurantId: r.id, date, slot, guests, name, phone, email, request, coupon: coupon?.code ?? "" },
+        body: { restaurantId: r.id, date, slot, guests, name, phone, email, request, coupon: coupon?.code ?? "", pay: payNow ? "now" : "venue" },
       });
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      onClose();
-      router.push({ pathname: "/booking/[code]", params: { code, new: "1" } });
+      // Pay now: the table is held while CheckInn Pay opens; it's booked once paid.
+      if (res.pay) setPayment({ code: res.code, amount: res.pay.amount });
+      else booked(res.code);
     } catch (e) {
       setError((e as Error).message);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
     } finally {
       setBusy(false);
     }
+  };
+
+  // Booked: the invoice prints out of its slot on the booking's page (PrintedInvoice).
+  const booked = (code: string) => {
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    onClose();
+    router.push({ pathname: "/booking/[code]", params: { code, new: "1" } });
+  };
+
+  const paid = async (ok: boolean) => {
+    const held = payment!;
+    setPayment(null);
+    if (ok) return booked(held.code);
+    // Closed without paying: free the seats. If the payment went through but its reply was lost, the table is booked.
+    const r2 = await api<{ confirmed: boolean }>(`/api/app/bookings/${held.code}/pay`, { token, method: "DELETE" }).catch(() => ({ confirmed: false }));
+    if (r2.confirmed) booked(held.code);
+    else setError("Payment cancelled, so your table isn't booked yet. Try again, or choose to pay at the restaurant.");
   };
 
   const label = (text: string, extra?: React.ReactNode) => (
@@ -146,8 +169,9 @@ export function BookingSheet({ open, onClose, d, initialDate, initialSlot }: { o
   );
 
   return (
+    <>
     <SlideUp open={open} onClose={onClose} inline>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <KeyboardAvoidingView behavior={Platform.OS === "android" ? "padding" : undefined} enabled={Platform.OS === "android"}>
         <View style={{ maxHeight: Dimensions.get("window").height * 0.9, backgroundColor: t.card, borderTopLeftRadius: 12, borderTopRightRadius: 12, overflow: "hidden" }}>
           <View style={{ backgroundColor: brand[600], paddingHorizontal: 24, paddingTop: 12, paddingBottom: 20 }}>
             <View style={{ alignSelf: "center", width: 40, height: 6, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.3)", marginBottom: 12 }} />
@@ -167,7 +191,14 @@ export function BookingSheet({ open, onClose, d, initialDate, initialSlot }: { o
             )}
           </View>
 
-          <ScrollView contentContainerStyle={{ padding: 24, gap: 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+          {/* On iPhone the list moves the field being typed in (e.g. the mobile number) up above the keyboard. */}
+          <ScrollView
+            contentContainerStyle={{ padding: 24, gap: 24 }}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            automaticallyAdjustKeyboardInsets
+            showsVerticalScrollIndicator={false}
+          >
             <View>
               {label("Date")}
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -24 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 24 }}>
@@ -298,9 +329,45 @@ export function BookingSheet({ open, onClose, d, initialDate, initialSlot }: { o
                 </View>
                 <Text style={{ marginTop: 2, fontSize: 12, color: t.muted }}>
                   {inr(r.booking_fee)} × {guestLabel}
-                  {toPay > 0 ? " · paid at the restaurant" : ""}
+                  {toPay > 0 ? (payNow ? " · paid now to confirm your table · non-refundable" : " · paid at the restaurant") : ""}
                 </Text>
                 {coupon && <AppliedOffer boxRef={offerBox} fee={fee} offers={eligible} applied={coupon} onPick={setPicked} />}
+              </View>
+            )}
+
+            {toPay > 0 && d.payNow && (
+              <View>
+                {label("How would you like to pay?")}
+                <View style={{ flexDirection: "row", gap: 8 }}>
+                  {(
+                    [
+                      { id: "now", title: "Pay now", hint: "CheckInn Pay · UPI or card", icon: "shield" },
+                      { id: "venue", title: "At the restaurant", hint: "Pay when you arrive", icon: "store" },
+                    ] as const
+                  ).map((o) => {
+                    const on = payChoice === o.id;
+                    return (
+                      <Pressable
+                        key={o.id}
+                        onPress={() => {
+                          Haptics.selectionAsync().catch(() => {});
+                          setPayChoice(o.id);
+                        }}
+                        accessibilityRole="radio"
+                        accessibilityState={{ selected: on }}
+                        style={{ flex: 1, flexDirection: "row", gap: 8, borderRadius: 12, borderWidth: 1, padding: 12, borderColor: on ? brand[500] : t.line, backgroundColor: on ? t.brand50 : "transparent" }}
+                      >
+                        <View style={{ marginTop: 2 }}>
+                          <Icon name={o.icon} size={16} color={on ? t.green : t.muted} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={{ fontSize: 14, fontWeight: "600", color: t.text }}>{o.title}</Text>
+                          <Text style={{ marginTop: 2, fontSize: 12, color: t.muted }}>{o.hint}</Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
             )}
 
@@ -311,11 +378,20 @@ export function BookingSheet({ open, onClose, d, initialDate, initialSlot }: { o
             )}
           </ScrollView>
           <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.hair, paddingHorizontal: 24, paddingTop: 12, paddingBottom: insets.bottom + 16 }}>
-            <SlideToBook label={!token ? "Sign in to book" : slot ? `Slide to book · ${fmtTime(slot)}` : "Select a time"} disabled={Boolean(token) && !slot} busy={busy} onSubmit={book} />
+            <SlideToBook label={!token ? "Sign in to book" : slot ? `Slide to ${payNow ? `pay ${inr(toPay)}` : "book"} · ${fmtTime(slot)}` : "Select a time"} disabled={Boolean(token) && !slot} busy={busy} onSubmit={book} />
           </View>
         </View>
       </KeyboardAvoidingView>
     </SlideUp>
+    <CheckInnPay
+      open={payment !== null}
+      amount={payment?.amount ?? toPay}
+      label={`Table at ${r.name} · ${guestLabel}`}
+      success="your table is booked"
+      pay={(body) => api(`/api/app/bookings/${payment!.code}/pay`, { token, method: "POST", body })}
+      onDone={paid}
+    />
+    </>
   );
 }
 
