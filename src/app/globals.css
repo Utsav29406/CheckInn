@@ -57,20 +57,24 @@ body {
 .logo-lid {
   transform-box: fill-box;
   transform-origin: 0% 100%;
-  animation: logo-lid 5s ease-in-out infinite;
+  animation: logo-lid 5s ease-in-out 2;
 }
 .logo-steam path {
   opacity: 0;
-  animation: logo-steam 2.6s ease-out infinite;
+  animation: logo-steam 2.6s ease-out 4;
 }
 .logo-steam path:nth-child(2) { animation-delay: 0.5s; }
 .logo-steam path:nth-child(3) { animation-delay: 1s; }
 .logo-check {
   stroke-dasharray: 24;
   stroke-dashoffset: 24;
-  animation: logo-check 5s ease-in-out infinite;
+  animation: logo-check 5s ease-in-out 2;
 }
-.logo-mark:hover .logo-lid { animation-duration: 1.2s; }
+/* It plays for the first ~10 seconds on each page, then rests: running forever, it repainted the blurred top bar
+   on every frame, which made phones stutter. Pointing at it plays it again. */
+.logo-mark:hover .logo-lid { animation-duration: 1.2s; animation-iteration-count: infinite; }
+.logo-mark:hover .logo-steam path,
+.logo-mark:hover .logo-check { animation-iteration-count: infinite; }
 
 @keyframes logo-lid {
   0%, 55%, 100% { transform: translateY(0) rotate(0deg); }
@@ -534,6 +538,9 @@ html.dark[data-os="ios"] .tab-refr { filter: saturate(1.35) brightness(1.12); }
 }
 .tab-refr > span > span { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .tab-refr > span > span > div { position: absolute; left: 0; top: 0; }
+/* The copies show the page as it is now: entrance animations (cards dealing in, steam) jump to their end instead
+   of playing again in the rim every time the copies are made. */
+.tab-refr * { animation-duration: 0s !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition: none !important; }
 /* a faint rainbow where the light splits in the rim */
 [data-os="ios"] .tab-refr::after {
   content: "";

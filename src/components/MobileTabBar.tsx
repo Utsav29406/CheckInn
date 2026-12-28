@@ -85,10 +85,54 @@ export function MobileTabBar({ initial }: { initial?: string }) {
     let layers: HTMLElement[] = [];
     let raf = 0;
     let rebuild = 0;
+    let builtAt = 0; // scroll position the copies were made for
+    const reach = () => innerHeight * 0.9; // how far above and below the bar the copies hold real content
     const follow = () => {
       raf = 0;
       const y = `translate3d(0,${-scrollY}px,0)`;
       for (const l of layers) l.style.transform = y;
+    };
+    /*
+     * The copies only hold what can pass under the bar soon (a screenful above and below it), each piece placed
+     * exactly where it is on the page; containers that reach further only bring their own box (background, border).
+     * A long list (Explore has hundreds of cards) then costs a few cards instead of the whole page six times over,
+     * which froze iPhones for seconds.
+     */
+    const INHERIT = ["color", "fontFamily", "fontSize", "fontWeight", "fontStyle", "lineHeight", "letterSpacing", "textAlign", "whiteSpace", "textTransform"] as const;
+    const collect = (o: Element, lo: number, hi: number, out: [Element, boolean][]) => {
+      for (const oe of o.children) {
+        const cs = getComputedStyle(oe);
+        if (cs.display === "none" || cs.position === "fixed" || oe.matches("script, video, iframe, template")) continue;
+        const b = oe.getBoundingClientRect();
+        if (!b.width && !b.height) {
+          collect(oe, lo, hi, out); // a wrapper without a box of its own
+          continue;
+        }
+        const top = b.top + scrollY;
+        const bottom = b.bottom + scrollY;
+        if (bottom < lo || top > hi) continue;
+        const whole = (top >= lo && bottom <= hi) || !oe.childElementCount || oe instanceof SVGElement || cs.display.startsWith("inline");
+        out.push([oe, whole]);
+        if (!whole) collect(oe, lo, hi, out);
+      }
+    };
+    const place = (e: Element, deep: boolean) => {
+      const b = e.getBoundingClientRect();
+      const c = e.cloneNode(deep) as HTMLElement;
+      c.removeAttribute("id");
+      if (deep) {
+        c.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+        c.querySelectorAll("img").forEach((i) => i.setAttribute("loading", "eager"));
+        c.querySelectorAll("script, video, iframe").forEach((n) => n.remove());
+      }
+      Object.assign(c.style, { position: "relative", inset: "auto", margin: "0", width: "100%", height: "100%", boxSizing: "border-box", transform: "none", translate: "none", rotate: "none", scale: "none" });
+      // The holder stands in for the parent: what the piece would inherit from it (text colour, font).
+      const holder = document.createElement("div");
+      const ps = getComputedStyle(e.parentElement ?? e);
+      for (const k of INHERIT) holder.style[k] = ps[k];
+      Object.assign(holder.style, { position: "absolute", left: `${b.left}px`, top: `${b.top + scrollY}px`, width: `${b.width}px`, height: `${b.height}px` });
+      holder.append(c);
+      return holder;
     };
     const build = () => {
       rebuild = 0;
@@ -97,18 +141,14 @@ export function MobileTabBar({ initial }: { initial?: string }) {
       const parts = [document.querySelector<HTMLElement>("body > main"), document.querySelector<HTMLElement>("body > footer")].filter(
         (e): e is HTMLElement => !!e && e.offsetHeight > 0,
       );
-      // One copy of the page, laid out where it really is on the page; each ring gets its own clone of it.
+      // One copy of what's near the bar, laid out where it really is on the page; each ring gets its own clone of it.
       const page = document.createElement("div");
-      for (const el of parts) {
-        const b = el.getBoundingClientRect();
-        const c = el.cloneNode(true) as HTMLElement;
-        c.removeAttribute("id");
-        c.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
-        c.querySelectorAll("img").forEach((i) => i.setAttribute("loading", "eager"));
-        c.querySelectorAll("script, video, iframe").forEach((n) => n.remove());
-        Object.assign(c.style, { position: "absolute", left: `${b.left}px`, top: `${b.top + scrollY}px`, width: `${b.width}px`, height: `${b.height}px`, margin: "0" });
-        page.append(c);
-      }
+      builtAt = scrollY;
+      const lo = scrollY + r.top - reach();
+      const hi = scrollY + r.bottom + reach();
+      const pieces: [Element, boolean][] = [];
+      for (const el of parts) collect(el, lo, hi, pieces);
+      for (const [e, whole] of pieces) page.append(place(e, whole));
       const bg = getComputedStyle(document.body).backgroundColor;
       host.textContent = "";
       layers = [];
@@ -122,12 +162,14 @@ export function MobileTabBar({ initial }: { initial?: string }) {
         cp.style.transformOrigin = `${r.left + r.width / 2}px ${r.top + r.height / 2}px`;
         cp.style.transform = `translate(${-(r.left + e)}px,${-(r.top + e)}px) scale(${z.toFixed(4)})`;
         const inner = page.cloneNode(true) as HTMLElement;
+        inner.style.transform = `translate3d(0,${-builtAt}px,0)`; // set here, not by reading the scroll after the copies go in (that forced a layout)
         cp.append(inner);
         ring.append(cp);
         host.append(ring);
         layers.push(inner);
       }
-      follow();
+      // The page scrolled while the copies were being made: catch up on the next frame.
+      if (!raf) raf = requestAnimationFrame(follow);
     };
     // At most one rebuild waiting at a time, so a page that keeps changing still gets fresh copies.
     const later = (ms: number) => {
@@ -135,6 +177,8 @@ export function MobileTabBar({ initial }: { initial?: string }) {
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(follow);
+      // Scrolled well away from where the copies were made: make them again for here, once the scroll slows.
+      if (Math.abs(scrollY - builtAt) > reach() * 0.5) later(150);
     };
     later(350);
     addEventListener("scroll", onScroll, { passive: true });
