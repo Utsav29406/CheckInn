@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Dimensions, Pressable, StyleSheet, Text, View } from "react-native";
+import { Dimensions, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { captureScreen, releaseCapture } from "react-native-view-shot";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   Easing,
@@ -12,8 +13,8 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
-import Svg, { Circle, Defs, Path, RadialGradient, Rect, Stop } from "react-native-svg";
-import { brand, fonts, useTheme, useThemeToggle } from "../lib/theme";
+import Svg, { Circle, Defs, Image as SvgImage, Mask, Path, RadialGradient, Rect, Stop } from "react-native-svg";
+import { brand, fonts, useThemeToggle } from "../lib/theme";
 
 /*
  * Effects drawn over the whole app, as on the website: the short message under the top bar (pref-toast), Veg mode's
@@ -34,25 +35,29 @@ const Ctx = createContext<Fx | null>(null);
 export const useFx = () => useContext(Ctx)!;
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
-const { width: W, height: H } = Dimensions.get("window");
+const { width: W } = Dimensions.get("window");
 
 export function FxProvider({ children }: { children: ReactNode }) {
   const [toastMsg, setToastMsg] = useState<{ id: number; text: string } | null>(null);
   const [washes, setWashes] = useState<{ id: number; x: number; y: number }[]>([]);
   const [blasts, setBlasts] = useState<{ id: number; x: number; y: number; w: number }[]>([]);
   const [hello, setHello] = useState<{ id: number; name: string; line: string } | null>(null);
-  const [wipe, setWipe] = useState<{ id: number; x: number; y: number; color: string } | null>(null);
+  const [wipe, setWipe] = useState<{ id: number; x: number; y: number; uri: string } | null>(null);
+  const wiping = useRef(false);
   const n = useRef(0);
-  const t = useTheme();
   const toggle = useThemeToggle();
   const toggleRef = useRef(toggle);
-  const darkRef = useRef(t.dark);
   useEffect(() => {
     toggleRef.current = toggle;
-    darkRef.current = t.dark;
-  }, [toggle, t.dark]);
-  const wipeCovered = useCallback(() => toggleRef.current(), []);
-  const wipeEnd = useCallback(() => setWipe(null), []);
+  }, [toggle]);
+  const wipeShown = useCallback(() => toggleRef.current(), []);
+  const wipeEnd = useCallback(() => {
+    setWipe((cur) => {
+      if (cur) releaseCapture(cur.uri);
+      return null;
+    });
+    wiping.current = false;
+  }, []);
 
   const value = useMemo<Fx>(
     () => ({
@@ -60,7 +65,19 @@ export function FxProvider({ children }: { children: ReactNode }) {
       wash: (x, y) => setWashes((w) => [...w, { id: ++n.current, x, y }]),
       confetti: (x, y, w) => setBlasts((b) => [...b, { id: ++n.current, x, y, w }]),
       welcome: (name, line = "You're signed in to CheckInn") => setHello({ id: ++n.current, name, line }),
-      themeWipe: (x, y) => setWipe((cur) => cur ?? { id: ++n.current, x, y, color: darkRef.current ? "#faf8f3" : "#0c1311" }),
+      // As the website's view transition: a picture of the page as it is stays on top while the theme changes
+      // underneath, then a circle growing from the button cuts through it to show the page in its new colours.
+      themeWipe: (x, y) => {
+        if (wiping.current) return;
+        wiping.current = true;
+        captureScreen({ format: "jpg", quality: 0.92 }).then(
+          (uri) => setWipe({ id: ++n.current, x, y, uri }),
+          () => {
+            wiping.current = false;
+            toggleRef.current();
+          },
+        );
+      },
     }),
     [],
   );
@@ -82,8 +99,8 @@ export function FxProvider({ children }: { children: ReactNode }) {
             key={wipe.id}
             x={wipe.x}
             y={wipe.y}
-            color={wipe.color}
-            onCovered={wipeCovered}
+            uri={wipe.uri}
+            onShown={wipeShown}
             onEnd={wipeEnd}
           />
         )}
@@ -334,22 +351,45 @@ function Welcome({ name, line, onEnd }: { name: string; line: string; onEnd: () 
   );
 }
 
-/* ---------- Light/dark: the new colours spread from the button in a circle ---------- */
-function ThemeWipe({ x, y, color, onCovered, onEnd }: { x: number; y: number; color: string; onCovered: () => void; onEnd: () => void }) {
-  const r = Math.hypot(Math.max(x, W - x), Math.max(y, H - y));
+/* ---------- Light/dark: the page in its new colours opens out from the button in a circle (theme-wipe) ---------- */
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
+function ThemeWipe({ x, y, uri, onShown, onEnd }: { x: number; y: number; uri: string; onShown: () => void; onEnd: () => void }) {
+  const { width, height } = useWindowDimensions();
+  const r = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) + 4;
   const p = useSharedValue(0);
-  const fade = useSharedValue(1);
-  // Runs once: the theme switch re-renders everything, which must not restart (and so undo) the wipe.
+  const started = useRef(false);
+  const hole = useAnimatedProps(() => ({ r: p.value }));
+
+  const start = useCallback(() => {
+    if (started.current) return;
+    started.current = true;
+    onShown(); // the theme changes under the picture of the old page
+    // Two frames so the new colours are drawn underneath, then 0.65s cubic-bezier(0.6, 0, 0.3, 1) as on the site.
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() =>
+        p.set(withTiming(r, { duration: 650, easing: Easing.bezier(0.6, 0, 0.3, 1) }, (d) => d && runOnJS(onEnd)())),
+      ),
+    );
+  }, [onShown, onEnd, p, r]);
+
+  // If the picture never reports that it has loaded, carry on anyway.
   useEffect(() => {
-    p.set(withTiming(1, { duration: 650, easing: Easing.bezier(0.6, 0, 0.3, 1) }, (d) => {
-      if (!d) return;
-      runOnJS(onCovered)();
-      fade.set(withDelay(60, withTiming(0, { duration: 260 }, (d2) => d2 && runOnJS(onEnd)())));
-    }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  const style = useAnimatedStyle(() => ({ opacity: fade.value, transform: [{ scale: Math.max(0.001, p.value) }] }));
-  return <Animated.View pointerEvents="none" style={[{ position: "absolute", left: x - r, top: y - r, width: r * 2, height: r * 2, borderRadius: r, backgroundColor: color }, style]} />;
+    const id = setTimeout(start, 400);
+    return () => clearTimeout(id);
+  }, [start]);
+
+  return (
+    <Svg pointerEvents="none" width={width} height={height} style={StyleSheet.absoluteFill}>
+      <Defs>
+        <Mask id="wipe-hole" maskUnits="userSpaceOnUse" x={0} y={0} width={width} height={height}>
+          <Rect x={0} y={0} width={width} height={height} fill="#fff" />
+          <AnimatedCircle cx={x} cy={y} r={0} fill="#000" animatedProps={hole} />
+        </Mask>
+      </Defs>
+      <SvgImage href={{ uri }} x={0} y={0} width={width} height={height} preserveAspectRatio="none" mask="url(#wipe-hole)" onLoad={start} />
+    </Svg>
+  );
 }
 
 export type { SharedValue };
