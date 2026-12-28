@@ -293,7 +293,7 @@ export function MobileTabBar({ initial }: { initial?: string }) {
         }}
         className={[
           "pointer-events-auto relative mx-3 mb-[calc(1rem+env(safe-area-inset-bottom))] grid h-18 grid-cols-4 rounded-[28px] frosted-glass tab-glass",
-          "ios:mx-5 ios:mb-[calc(0.5rem+env(safe-area-inset-bottom))] ios:h-16 ios:touch-none ios:rounded-full ios:p-1",
+          "ios:mx-5 ios:mb-[max(0.5rem,calc(env(safe-area-inset-bottom)-0.75rem))] ios:h-16 ios:touch-none ios:rounded-full ios:p-1",
         ].join(" ")}
       >
         {/* iPhone: the bending glass rim (rings made by the effect above) */}
