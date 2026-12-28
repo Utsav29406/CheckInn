@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Linking, ScrollView, Share, StyleSheet, Text, View } from "react-native";
+import { Dimensions, Linking, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
@@ -84,7 +84,7 @@ export default function RestaurantScreen() {
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: insets.bottom + 110 }} contentInsetAdjustmentBehavior="never">
         <View style={{ height: 288, overflow: "hidden", backgroundColor: "#121614" }}>
-          <KenBurns uri={img(r.image_url).replace("w=1200", "w=2000")} />
+          <KenBurns uri={img(r.image_url, Dimensions.get("window").width * 1.15)} />
           <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
             <Defs>
               <LinearGradient id="hero" x1="0" y1="1" x2="0" y2="0">
@@ -209,7 +209,7 @@ export default function RestaurantScreen() {
             <View>
               <Text style={{ marginTop: 32, fontFamily: fonts.display, fontSize: 20, color: t.text }}>Location</Text>
               <View pointerEvents="none" style={{ marginTop: 16, height: 256, borderRadius: 16, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: t.hair, backgroundColor: t.sand }}>
-                <WebView source={{ uri: `https://maps.google.com/maps?q=${r.latitude},${r.longitude}&z=16&output=embed` }} style={{ flex: 1, backgroundColor: "transparent" }} scrollEnabled={false} />
+                <LateMap lat={r.latitude} lng={r.longitude} />
               </View>
               <View style={{ marginTop: 12, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 }}>
@@ -324,3 +324,13 @@ function BookBar({ fee, onBook }: { fee: number; onBook: () => void }) {
   );
 }
 
+/** The Google map loads once the page has slid in: loading a web page during the slide made it stutter. */
+function LateMap({ lat, lng }: { lat: number; lng: number }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setShow(true), 700);
+    return () => clearTimeout(id);
+  }, []);
+  if (!show) return null;
+  return <WebView source={{ uri: `https://maps.google.com/maps?q=${lat},${lng}&z=16&output=embed` }} style={{ flex: 1, backgroundColor: "transparent" }} scrollEnabled={false} />;
+}

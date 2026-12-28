@@ -89,7 +89,7 @@ export function RestaurantCard({ r, open, dealt }: { r: Card; open?: OpenSlots |
     <View style={[{ backgroundColor: t.card, borderRadius: 16, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: t.hair }, shadow.sm]}>
       <Press onPress={() => router.push(`/restaurant/${r.slug}`)} scale={0.985}>
         <View style={{ aspectRatio: 16 / 9, overflow: "hidden" }}>
-          <Image source={img(r.image_url)} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} recyclingKey={String(r.id)} />
+          <Image source={img(r.image_url, W - 32)} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} recyclingKey={String(r.id)} />
           <PhotoShade />
           {dealt !== undefined && <Cloche d={Math.min(dealt, 7) * 90} />}
           {r.discount_percent > 0 && (

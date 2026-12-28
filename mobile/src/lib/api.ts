@@ -1,3 +1,4 @@
+import { PixelRatio } from "react-native";
 /** The CheckInn website: the app reads the same data from it. */
 export const SITE = "https://getcheckinn.vercel.app";
 
@@ -133,7 +134,16 @@ export async function api<T>(path: string, opts: { token?: string | null; method
 export const getHome = (city: string, veg: boolean) => api<HomeData>(`/api/app/home?city=${encodeURIComponent(city)}&veg=${veg ? 1 : 0}`);
 
 /** Photos the restaurants uploaded are stored on the site, so their paths start with "/". */
-export const img = (url: string) => (url.startsWith("/") ? SITE + url : url);
+/**
+ * A photo's address. With `pt` (its width on screen), Unsplash photos are asked for at that size instead of 1200px,
+ * so small pictures do not download and decode a full-size image.
+ */
+export const img = (url: string, pt?: number) => {
+  const full = url.startsWith("/") ? SITE + url : url;
+  if (!pt || !full.includes("images.unsplash.com")) return full;
+  const px = Math.min(2000, Math.ceil((pt * PixelRatio.get()) / 40) * 40);
+  return /[?&]w=\d+/.test(full) ? full.replace(/([?&])w=\d+/, `$1w=${px}`) : `${full}${full.includes("?") ? "&" : "?"}w=${px}`;
+};
 
 export const inr = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 

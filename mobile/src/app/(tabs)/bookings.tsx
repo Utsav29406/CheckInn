@@ -92,7 +92,7 @@ export default function Bookings() {
                   scale={0.985}
                   style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, backgroundColor: t.card, padding: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: t.hair }}
                 >
-                  <Image source={img(b.restaurant.image_url)} style={{ width: 56, height: 56, borderRadius: 12 }} contentFit="cover" />
+                  <Image source={img(b.restaurant.image_url, 56)} style={{ width: 56, height: 56, borderRadius: 12 }} contentFit="cover" />
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "600", color: t.text }}>
                       {b.restaurant.name}

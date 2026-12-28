@@ -119,7 +119,7 @@ export default function Home() {
             <Press key={c.name} onPress={() => data && explore({ cuisine: c.name })} style={{ width: 64, alignItems: "center", gap: 6 }}>
               <View style={{ width: 66, height: 66, borderRadius: 33, borderWidth: 3, borderColor: t.dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)", alignItems: "center", justifyContent: "center" }}>
                 <View style={{ width: 60, height: 60, borderRadius: 30, borderWidth: 2, borderColor: t.dark ? t.card : "#fff", overflow: "hidden", backgroundColor: t.sand }}>
-                  {c.image ? <Image source={img(c.image)} style={{ flex: 1 }} contentFit="cover" transition={200} /> : null}
+                  {c.image ? <Image source={img(c.image, 60)} style={{ flex: 1 }} contentFit="cover" transition={200} /> : null}
                 </View>
               </View>
               <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", color: t.text, textAlign: "center" }}>
@@ -152,7 +152,7 @@ export default function Home() {
                     style={{ width: 250, borderRadius: 16, overflow: "hidden", backgroundColor: t.card, borderWidth: StyleSheet.hairlineWidth, borderColor: t.hair }}
                   >
                     <View style={{ height: 128 }}>
-                      <Image source={img(r.image_url)} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+                      <Image source={img(r.image_url, 250)} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
                       <View style={{ position: "absolute", left: 10, top: 10, borderRadius: 8, backgroundColor: brand.gold300, paddingHorizontal: 8, paddingVertical: 4 }}>
                         <Text style={{ fontSize: 11, fontWeight: "700", color: brand[900] }}>Flat {r.discount_percent}% off</Text>
                       </View>
@@ -188,7 +188,7 @@ export default function Home() {
                   style={{ flexDirection: "row", gap: 12, borderRadius: 16, backgroundColor: t.card, padding: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: t.hair }}
                 >
                   <Pressable onPress={() => router.push(`/restaurant/${r.slug}`)} style={{ width: 84, height: 84, borderRadius: 12, overflow: "hidden" }}>
-                    <Image source={img(r.image_url)} style={{ flex: 1 }} contentFit="cover" transition={200} />
+                    <Image source={img(r.image_url, 84)} style={{ flex: 1 }} contentFit="cover" transition={200} />
                   </Pressable>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <Pressable onPress={() => router.push(`/restaurant/${r.slug}`)}>

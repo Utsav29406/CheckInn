@@ -90,49 +90,58 @@ export default function Explore() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView
+      {/* Only the cards near the screen are drawn (80 photos and their animations at once made it lag). */}
+      <Animated.FlatList
+        data={fresh ? items : []}
+        keyExtractor={(r) => `${key}-${r.id}`}
+        renderItem={({ item: r, index: i }) => (
+          <Animated.View exiting={veg && r.food_type === "nonveg" ? vegFold(i) : undefined} style={{ marginTop: 16 }}>
+            {/* The first screenful is dealt in with the dome lifting off, as on the site; the rest just appear. */}
+            <RestaurantCard r={r} open={r.open} dealt={i < 6 ? i : undefined} />
+          </Animated.View>
+        )}
+        itemLayoutAnimation={move}
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={7}
         contentContainerStyle={{ paddingTop: top + panelH, paddingBottom: insets.bottom + 100, paddingHorizontal: 16 }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         contentInsetAdjustmentBehavior="never"
-      >
-        {veg && <VegNote style={{ marginTop: 16 }} />}
-        {fresh && (
-          <Text style={{ marginTop: 16, fontSize: 14, color: t.muted }}>
-            <Text style={{ fontWeight: "700", color: t.text }}>
-              {items.length} {items.length === 1 ? "place" : "places"}
-            </Text>{" "}
-            {f.q ? `for “${f.q}” ` : ""}in {f.city || "all cities"}
-          </Text>
-        )}
-        {error && !fresh && <Text style={{ marginTop: 16, color: t.red }}>{error}</Text>}
-        {!fresh && !error && <DomeLoader />}
-        {fresh && items.length > 0 && (
-          <View style={{ marginTop: 16, gap: 16 }}>
-            {items.map((r, i) => (
-              <Animated.View key={`${list!.key}-${r.id}`} layout={move} exiting={veg && r.food_type === "nonveg" ? vegFold(i) : undefined}>
-                <RestaurantCard r={r} open={r.open} dealt={i} />
-              </Animated.View>
-            ))}
-          </View>
-        )}
-        {fresh && !items.length && (
-          <View style={{ marginTop: 80, alignItems: "center" }}>
-            <Icon name="search-x" size={48} color={t.muted} />
-            <Text style={{ marginTop: 16, fontFamily: fonts.display, fontSize: 24, color: t.text }}>No restaurants found</Text>
-            <Text style={{ marginTop: 4, color: t.muted }}>Try a different city, cuisine or search term.</Text>
-            <Press
-              onPress={() => {
-                setF(EMPTY);
-                setTyped("");
-              }}
-              style={{ marginTop: 24, borderRadius: 999, backgroundColor: brand[600], paddingHorizontal: 24, paddingVertical: 10 }}
-            >
-              <Text style={{ color: "#fff", fontWeight: "600" }}>Clear filters</Text>
-            </Press>
-          </View>
-        )}
-      </ScrollView>
+        ListHeaderComponent={
+          <>
+            {veg && <VegNote style={{ marginTop: 16 }} />}
+            {fresh && (
+              <Text style={{ marginTop: 16, fontSize: 14, color: t.muted }}>
+                <Text style={{ fontWeight: "700", color: t.text }}>
+                  {items.length} {items.length === 1 ? "place" : "places"}
+                </Text>{" "}
+                {f.q ? `for “${f.q}” ` : ""}in {f.city || "all cities"}
+              </Text>
+            )}
+            {error && !fresh && <Text style={{ marginTop: 16, color: t.red }}>{error}</Text>}
+            {!fresh && !error && <DomeLoader />}
+          </>
+        }
+        ListEmptyComponent={
+          fresh ? (
+            <View style={{ marginTop: 80, alignItems: "center" }}>
+              <Icon name="search-x" size={48} color={t.muted} />
+              <Text style={{ marginTop: 16, fontFamily: fonts.display, fontSize: 24, color: t.text }}>No restaurants found</Text>
+              <Text style={{ marginTop: 4, color: t.muted }}>Try a different city, cuisine or search term.</Text>
+              <Press
+                onPress={() => {
+                  setF(EMPTY);
+                  setTyped("");
+                }}
+                style={{ marginTop: 24, borderRadius: 999, backgroundColor: brand[600], paddingHorizontal: 24, paddingVertical: 10 }}
+              >
+                <Text style={{ color: "#fff", fontWeight: "600" }}>Clear filters</Text>
+              </Press>
+            </View>
+          ) : undefined
+        }
+      />
 
       {/* Pinned under the top bar: search, the filters button and quick chips. */}
       <View onLayout={(e) => setPanelH(e.nativeEvent.layout.height)} style={{ position: "absolute", top, left: 0, right: 0, zIndex: 30 }}>
