@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { usePathname, useRouter } from "next/navigation";
 import { CalendarCheck } from "lucide-react";
 import type { Note } from "@/app/api/notifications/route";
+import { pushOnHere } from "@/lib/push-client";
 
 const SEEN = "checkinn_notes_seen"; // keys of everything this phone has already been told about
 const SCOPES = "checkinn_notes_scopes"; // cities and accounts this phone has taken in
@@ -130,7 +131,8 @@ export function AppNotifications() {
       news.forEach((n) => seen.add(n.key));
       write(SEEN, [...seen]);
       write(SCOPES, [...scopes]);
-      if (!news.length) return;
+      // Real notifications are on: the phone has shown these already, so only note them as seen.
+      if (!news.length || pushOnHere()) return;
       // Bookings first, then offers; a few at most, arriving one after another so they stack.
       const show = news.slice(0, 4).reverse();
       show.forEach((n, i) =>

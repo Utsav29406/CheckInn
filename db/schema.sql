@@ -255,3 +255,19 @@ CREATE TABLE IF NOT EXISTS login_codes (
   used_at    TIMESTAMPTZ
 );
 CREATE INDEX IF NOT EXISTS login_codes_account ON login_codes (account, created_at DESC);
+
+-- Phones that turned on notifications (Web Push). Also created by the app itself the first time it's needed (lib/push).
+CREATE TABLE IF NOT EXISTS push_subscriptions (
+  id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  device     VARCHAR(32) NOT NULL UNIQUE,
+  endpoint   TEXT NOT NULL UNIQUE,
+  p256dh     TEXT NOT NULL,
+  auth       TEXT NOT NULL,
+  user_id    BIGINT REFERENCES users(id) ON DELETE SET NULL,
+  city       VARCHAR(40),
+  veg        BOOLEAN NOT NULL DEFAULT FALSE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_push_user ON push_subscriptions (user_id) WHERE user_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_push_city ON push_subscriptions (city);

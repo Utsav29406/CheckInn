@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CalendarDays, ChevronRight, Crown, Download, Gift, LogOut, ShieldCheck, Store } from "lucide-react";
 import { InstallAppButton } from "@/components/InstallApp";
+import { NotificationsRow } from "@/components/PushNotifications";
 import { getCurrentUser } from "@/lib/auth";
 import { PLANS } from "@/lib/constants";
 import { fmtDate, nowInIndia } from "@/lib/time";
@@ -53,6 +54,7 @@ export default async function AccountPage() {
         <Row href="/account/security" icon={<ShieldCheck className="h-5 w-5" />} badge={appOn ? "App on" : "Email code"}>
           Two-step sign-in
         </Row>
+        <NotificationsRow />
         <Row href="/partner" icon={<Store className="h-5 w-5" />}>Partner with us</Row>
         <InstallAppButton className="flex w-full items-center gap-3 px-4 py-4 text-left font-medium">
           <span className="text-brand-600">

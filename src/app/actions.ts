@@ -6,6 +6,8 @@ import QRCode from "qrcode";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
+import { cookies } from "next/headers";
+import { PUSH_COOKIE, pushBookingConfirmed, unlinkPushDevice } from "@/lib/push";
 import { db, query, transaction } from "@/lib/db";
 import { destroySession, getCurrentUser, safeNext, validBookingToken } from "@/lib/auth";
 import { beginSignIn } from "@/lib/twostep";
@@ -118,6 +120,7 @@ export async function googleButtonSignIn(credential: string, next: string): Prom
 }
 
 export async function logout() {
+  await unlinkPushDevice((await cookies()).get(PUSH_COOKIE)?.value).catch(() => {});
   await destroySession();
   redirect("/");
 }
@@ -263,7 +266,8 @@ export async function createBooking(_: FormState, fd: FormData): Promise<FormSta
       upi: { code: booking.code, amount: booking.amount, upiId: upiId(), link, qr, holdMinutes: PAYMENT_HOLD_MINUTES, demo: upiDemo() },
     };
   }
-  after(() => sendBookingConfirmation(booking.code));
+  const pushDevice = (await cookies()).get(PUSH_COOKIE)?.value;
+  after(() => Promise.all([sendBookingConfirmation(booking.code), pushBookingConfirmed(booking.code, pushDevice)]));
   revalidatePath("/bookings");
   redirect(`/bookings/${booking.code}?new=1`);
 }
@@ -313,7 +317,8 @@ export async function submitUtr(code: string, utr: string): Promise<FormState> {
   if (outcome === "full") {
     return { error: `Sorry, this time filled up while you were paying. We've saved your UTR ${clean} and will refund you. Please pick another time.` };
   }
-  after(() => sendBookingConfirmation(code));
+  const pushDevice = (await cookies()).get(PUSH_COOKIE)?.value;
+  after(() => Promise.all([sendBookingConfirmation(code), pushBookingConfirmed(code, pushDevice)]));
   revalidatePath("/bookings");
   redirect(`/bookings/${code}?new=1`);
 }
@@ -348,7 +353,8 @@ export async function payBooking(code: string, body: CheckInnPayBody): Promise<{
   });
   if (outcome === "gone") return { paid: false, error: "This booking was released. Close this window and book again." };
   if (outcome === "expired") return { paid: false, error: `The ${PAYMENT_HOLD_MINUTES}-minute hold on this table ran out, so nothing was charged. Please book again.` };
-  after(() => sendBookingConfirmation(code));
+  const pushDevice = (await cookies()).get(PUSH_COOKIE)?.value;
+  after(() => Promise.all([sendBookingConfirmation(code), pushBookingConfirmed(code, pushDevice)]));
   revalidatePath("/bookings");
   return { paid: true };
 }

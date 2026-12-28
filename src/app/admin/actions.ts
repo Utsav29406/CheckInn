@@ -19,6 +19,7 @@ import type { Listing, Restaurant } from "@/lib/types";
 import { feeForPrice, parseLocation, savePhoto } from "@/lib/images";
 import { cookies } from "next/headers";
 import { PREVIEW_COOKIE } from "@/lib/festival";
+import { pushDiscount, pushOffer } from "@/lib/push";
 
 const str = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
@@ -338,21 +339,31 @@ export async function saveRestaurant(_: FormState, fd: FormData): Promise<FormSt
   const cols = Object.keys(r) as (keyof typeof r)[];
   const values = cols.map((c) => r[c]);
   let slug: string;
+  let savedId: number;
+  let before = 0; // the discount before this save: phones hear about a new or bigger one
   if (id) {
-    const [row] = await query<{ slug: string }>(
-      `UPDATE restaurants SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(", ")} WHERE id = $1 RETURNING slug`,
+    const [row] = await query<{ slug: string; before: number }>(
+      `UPDATE restaurants SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(", ")} WHERE id = $1
+       RETURNING slug, (SELECT discount_percent FROM restaurants WHERE id = $1) AS before`,
       [id, ...values],
     );
     if (!row) return { error: "This restaurant no longer exists." };
     slug = row.slug;
+    savedId = id;
+    before = row.before;
   } else {
     const base = restaurantSlug(r.name, r.city);
     slug = base;
     for (let n = 2; await getRestaurant(slug); n++) slug = `${base}-${n}`;
-    await query(
-      `INSERT INTO restaurants (slug, ${cols.join(", ")}) VALUES ($1, ${cols.map((_, i) => `$${i + 2}`).join(", ")})`,
+    const [row] = await query<{ id: number }>(
+      `INSERT INTO restaurants (slug, ${cols.join(", ")}) VALUES ($1, ${cols.map((_, i) => `$${i + 2}`).join(", ")}) RETURNING id`,
       [slug, ...values],
     );
+    savedId = row.id;
+  }
+  if (r.discount_percent > before) {
+    const offer = { id: savedId, slug, name: r.name, area: r.area, city: r.city, discount_percent: r.discount_percent, food_type: r.food_type };
+    after(() => pushDiscount(offer));
   }
   refresh();
   redirect(`/admin/restaurants?saved=${encodeURIComponent(slug)}`);
@@ -400,16 +411,18 @@ export async function addCoupon(_: FormState, fd: FormData): Promise<FormState> 
   if (!positive(maxDiscount) || !positive(maxUses)) return { error: "Limits must be whole numbers above 0, or left empty." };
   if (!Number.isInteger(minGuests) || minGuests < 1 || minGuests > 20) return { error: "Minimum guests must be from 1 to 20." };
   if (validUntil && (!isDate(validUntil) || validUntil < nowInIndia().date)) return { error: "The last day must be today or later." };
+  let row: { id: number };
   try {
-    await query(
+    [row] = await query<{ id: number }>(
       `INSERT INTO coupons (code, title, kind, value, max_discount, min_guests, valid_until, max_uses, once_per_user, is_public)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
       [code, title, kind, value, kind === "percent" ? maxDiscount : null, minGuests, validUntil || null, maxUses, fd.get("once_per_user") === "on", true],
     );
   } catch (e) {
     if ((e as { code?: string }).code === "23505") return { error: `${code} already exists. Pick another code.` };
     throw e;
   }
+  after(() => pushOffer({ id: row.id, title }));
   refresh();
   return { success: `${code} is live.` };
 }
