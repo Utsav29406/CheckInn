@@ -906,8 +906,6 @@ html.vt-veg::view-transition-group(*) { animation-duration: 0.4s; animation-timi
 .an-under { position: absolute; left: 0; top: 0; pointer-events: none; }
 /* The middle is near solid so the words read easily; only the rim stays clear. */
 .an-tint { position: absolute; inset: 6px; border-radius: 20px; background: rgb(250 248 243 / 0.94); filter: blur(5px); pointer-events: none; }
-.an-shine { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
-.an-shine i { position: absolute; top: -20%; bottom: -20%; left: 0; width: 35%; transform: translateX(-120%) skewX(-20deg); background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.6) 50%, transparent); }
 .an-rim {
   position: absolute;
   inset: 0;

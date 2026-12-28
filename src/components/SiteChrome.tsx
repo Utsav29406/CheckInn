@@ -4,6 +4,7 @@ import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
 import { MobileTabBar } from "./MobileTabBar";
 import { AppNotifications } from "./AppNotifications";
+import { AppUpdate } from "./AppUpdate";
 import { PageReveal } from "./PageReveal";
 import { DiwaliDefs, GoldLights } from "./diwali/Art";
 import { DiwaliBanner, PreviewPill } from "./diwali/Chrome";
@@ -30,6 +31,7 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
       <Footer />
       <MobileTabBar initial={user?.name.trim().charAt(0).toUpperCase() || undefined} />
       <AppNotifications />
+      <AppUpdate />
       <PageReveal />
       {festival?.preview && <PreviewPill />}
     </>

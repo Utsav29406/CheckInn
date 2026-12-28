@@ -202,7 +202,7 @@ export function AppNotifications() {
     return () => clearTimeout(hideT.current);
   }, [list, open, retract]);
 
-  // After each change: new cards drop out of the top with a shine, and every card's glass copy is lined up again.
+  // After each change: new cards drop out of the top, and every card's glass copy is lined up again.
   useLayoutEffect(() => {
     const top = stack.current?.getBoundingClientRect().top ?? 0;
     list.forEach((n, i) => {
@@ -224,10 +224,6 @@ export function AppNotifications() {
             { opacity: 1, transform: "none", borderRadius: "26px" },
           ],
           { duration: 650, easing: "cubic-bezier(.2,.9,.3,1)" },
-        );
-        el.querySelector(".an-shine i")?.animate(
-          [{ transform: "translateX(-120%) skewX(-20deg)" }, { transform: "translateX(320%) skewX(-20deg)" }],
-          { duration: 900, delay: 380, easing: "ease-in-out" },
         );
       }
     });
@@ -307,9 +303,6 @@ export function AppNotifications() {
           >
             <span className="an-refr" aria-hidden inert />
             <span className="an-tint" />
-            <span className="an-shine">
-              <i />
-            </span>
             <span className={`an-ic an-ic-${n.kind}`} aria-hidden>
               {n.kind === "booked" ? <CalendarCheck className="h-6 w-6" strokeWidth={2} /> : <b>%</b>}
             </span>
