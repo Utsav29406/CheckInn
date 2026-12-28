@@ -3,6 +3,10 @@ import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
 import * as Linking from "expo-linking";
 import { SITE, api, ApiError, type User } from "./api";
+import { useFx } from "../components/Fx";
+
+/** How many non-veg places the screen in front shows, for the Veg mode message ("3 non-veg places hidden"). */
+export const nonVegOnScreen = { count: 0 };
 
 /*
  * The signed-in guest and the app's preferences (city, Veg mode), kept on the phone.
@@ -34,10 +38,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [city, setCityState] = useState("Ahmedabad");
   const [veg, setVegState] = useState(false);
 
-  const loadUser = useCallback(async (t: string | null) => {
-    if (!t) return setUser(null);
+  const fx = useFx();
+  const loadUser = useCallback(async (t: string | null): Promise<User | null> => {
+    if (!t) {
+      setUser(null);
+      return null;
+    }
     try {
-      setUser((await api<{ user: User }>("/api/app/me", { token: t })).user);
+      const u = (await api<{ user: User }>("/api/app/me", { token: t })).user;
+      setUser(u);
+      return u;
     } catch (e) {
       // Signed out on the site (or the token ran out): forget it. Offline: keep it and try again later.
       if (e instanceof ApiError && e.status === 401) {
@@ -45,6 +55,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         setToken(null);
         setUser(null);
       }
+      return null;
     }
   }, []);
 
@@ -74,9 +85,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (typeof t !== "string" || !t) return false;
     await SecureStore.setItemAsync(TOKEN, t);
     setToken(t);
-    await loadUser(t);
+    const u = await loadUser(t);
+    // The welcome card, as on the website after signing in.
+    if (u) fx.welcome(u.name);
     return true;
-  }, [loadUser]);
+  }, [loadUser, fx]);
 
   const signOut = useCallback(async () => {
     await SecureStore.deleteItemAsync(TOKEN);
@@ -91,7 +104,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       user,
       signIn,
       signOut,
-      refreshUser: () => loadUser(token),
+      refreshUser: async () => {
+        await loadUser(token);
+      },
       city,
       setCity: (c) => {
         setCityState(c);

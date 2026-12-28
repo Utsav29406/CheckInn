@@ -1,94 +1,112 @@
-import { Alert, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { useState } from "react";
+import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as WebBrowser from "expo-web-browser";
+import { router } from "expo-router";
 import Constants from "expo-constants";
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { SITE } from "../../lib/api";
 import { brand, fonts, useTheme } from "../../lib/theme";
 import { useSession } from "../../lib/session";
-import { Button, ScreenTitle } from "../../components/ui";
+import { openWeb } from "../../lib/web";
+import { TopBar, useTopBarHeight } from "../../components/TopBar";
+import { Icon, type IconName } from "../../components/Icon";
+import { GreenGlow, Press, SignInPrompt } from "../../components/ui";
 
-const TIERS = { none: "", silver: "Silver", gold: "Gold", platinum: "Platinum" } as const;
+const PLANS: Record<string, { name: string; extra: number }> = { silver: { name: "Silver", extra: 5 }, gold: { name: "Gold", extra: 10 }, platinum: { name: "Platinum", extra: 15 } };
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** Pages the app has no screen for yet open the website inside the app. */
-const openWeb = (path: string) => WebBrowser.openBrowserAsync(SITE + path, { controlsColor: brand[600] });
-
+/** Profile, as on the website's account page. */
 export default function Profile() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { user, token, signIn, signOut, veg, setVeg, city } = useSession();
-  const tier = user && user.membership_tier !== "none" ? TIERS[user.membership_tier] : "";
+  const top = useTopBarHeight();
+  const { user, token, signOut } = useSession();
+  const [, force] = useState(0);
 
-  const row = (icon: keyof typeof Ionicons.glyphMap, label: string, onPress: () => void, last = false) => (
-    <Pressable onPress={onPress} style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 13, paddingHorizontal: 14, backgroundColor: pressed ? t.field : "transparent", borderBottomWidth: last ? 0 : 0.5, borderBottomColor: t.line })}>
-      <Ionicons name={icon} size={20} color={t.accent} />
-      <Text style={{ flex: 1, fontSize: 16, color: t.text }}>{label}</Text>
-      <Ionicons name="chevron-forward" size={16} color={t.muted} />
-    </Pressable>
+  const plan = user ? PLANS[user.membership_tier] : undefined;
+  const today = new Date().toISOString().slice(0, 10);
+  const active = plan && user?.membership_expires && user.membership_expires >= today;
+  const until = (ymd: string) => {
+    const d = new Date(`${ymd}T00:00:00Z`);
+    return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+  };
+
+  const row = (icon: IconName, label: string, onPress: () => void, badge?: string) => (
+    <Press key={label} onPress={onPress} scale={0.99} style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 16, backgroundColor: t.card }}>
+      <Icon name={icon} size={20} color={t.green} />
+      <Text style={{ flex: 1, fontSize: 16, fontWeight: "500", color: t.text }}>{label}</Text>
+      {badge && (
+        <View style={{ borderRadius: 999, backgroundColor: t.brand50, paddingHorizontal: 8, paddingVertical: 2 }}>
+          <Text style={{ fontSize: 12, fontWeight: "600", color: t.dark ? t.green : brand[700] }}>{badge}</Text>
+        </View>
+      )}
+      <Icon name="chevron-right" size={16} color={t.muted} />
+    </Press>
   );
-  const group = { backgroundColor: t.card, borderRadius: 14, marginHorizontal: 16, marginTop: 22, overflow: "hidden", borderWidth: 0.5, borderColor: t.line } as const;
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 100 }}>
-      <ScreenTitle>Profile</ScreenTitle>
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <ScrollView contentContainerStyle={{ paddingTop: top + 24, paddingBottom: insets.bottom + 100, paddingHorizontal: 16 }} contentInsetAdjustmentBehavior="never">
+        {!token ? (
+          <SignInPrompt title="Sign in to CheckInn" text="Book tables, keep your bookings and get member prices." />
+        ) : (
+          <>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+              <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: brand[600], alignItems: "center", justifyContent: "center" }}>
+                <Text style={{ fontFamily: fonts.display, fontSize: 24, color: "#fff" }}>{(user?.name ?? " ").charAt(0).toUpperCase()}</Text>
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} style={{ fontFamily: fonts.display, fontSize: 24, color: t.text }}>
+                  {user?.name ?? "…"}
+                </Text>
+                <Text numberOfLines={1} style={{ fontSize: 14, color: t.muted }}>
+                  {user?.email}
+                </Text>
+                {user?.phone ? <Text style={{ fontSize: 14, color: t.muted }}>{user.phone}</Text> : null}
+              </View>
+            </View>
 
-      {user ? (
-        <View style={[group, { padding: 16, flexDirection: "row", alignItems: "center", gap: 14 }]}>
-          <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: brand[600], alignItems: "center", justifyContent: "center" }}>
-            <Text style={{ fontFamily: fonts.display, fontSize: 24, color: brand.gold300 }}>{user.name.slice(0, 1).toUpperCase()}</Text>
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 19, fontWeight: "700", color: t.text }}>{user.name}</Text>
-            <Text style={{ fontSize: 14, color: t.muted }}>{user.email}</Text>
-            {tier ? <Text style={{ fontSize: 13, fontWeight: "700", color: brand.gold600, marginTop: 2 }}>CheckInn Club · {tier}</Text> : null}
-          </View>
-        </View>
-      ) : token ? null : (
-        <View style={[group, { padding: 16, gap: 10 }]}>
-          <Text style={{ fontSize: 17, fontWeight: "700", color: t.text }}>Sign in to CheckInn</Text>
-          <Text style={{ fontSize: 14, color: t.muted }}>{"Book tables, keep your bookings and get members' offers."}</Text>
-          <Button label="Sign in or create account" onPress={signIn} />
-        </View>
-      )}
+            <Press onPress={() => openWeb("/membership")} style={{ marginTop: 24, flexDirection: "row", alignItems: "center", gap: 16, borderRadius: 16, padding: 20, overflow: "hidden" }}>
+              <GreenGlow radius={16} />
+              <Icon name="crown" size={32} color={brand.gold400} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={{ fontSize: 11, fontWeight: "600", letterSpacing: 1.6, color: brand.gold400 }}>CHECKINN CLUB</Text>
+                <Text style={{ fontSize: 16, fontWeight: "600", color: "#fff" }}>{active ? `${plan.name} member · until ${until(user!.membership_expires!)}` : "Not a member yet"}</Text>
+                <Text style={{ fontSize: 14, color: "rgba(255,255,255,0.7)" }}>{active ? `Extra ${plan.extra}% off at partner restaurants` : "Up to 15% extra off. See plans"}</Text>
+              </View>
+              <Icon name="chevron-right" size={20} color="rgba(255,255,255,0.6)" />
+            </Press>
 
-      <View style={group}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 9, paddingHorizontal: 14, borderBottomWidth: 0.5, borderBottomColor: t.line }}>
-          <Ionicons name="leaf" size={20} color={brand.veg} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ fontSize: 16, color: t.text }}>Veg mode</Text>
-            <Text style={{ fontSize: 12, color: t.muted }}>Show pure veg restaurants only</Text>
-          </View>
-          <Switch value={veg} onValueChange={setVeg} trackColor={{ true: brand.veg }} />
-        </View>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 13, paddingHorizontal: 14 }}>
-          <Ionicons name="location" size={20} color={t.accent} />
-          <Text style={{ flex: 1, fontSize: 16, color: t.text }}>City</Text>
-          <Text style={{ fontSize: 16, color: t.muted }}>{city}</Text>
-        </View>
-      </View>
+            <View style={{ marginTop: 24, borderRadius: 16, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: t.hair, gap: StyleSheet.hairlineWidth, backgroundColor: t.hair }}>
+              {row("calendar", "My bookings", () => router.navigate("/bookings"))}
+              {row("gift", "Offers & scratch cards", () => openWeb("/offers"))}
+              {row("crown", "CheckInn Club", () => openWeb("/membership"))}
+              {row("shield", "Two-step sign-in", () => openWeb("/account/security"))}
+              {row("store", "Partner with us", () => openWeb("/partner"))}
+            </View>
 
-      <View style={group}>
-        {row("diamond-outline", "CheckInn Club membership", () => openWeb("/membership"))}
-        {row("gift-outline", "Offers & scratch cards", () => openWeb("/offers"))}
-        {user && row("shield-checkmark-outline", "Sign-in & security", () => openWeb("/account/security"))}
-        {row("restaurant-outline", "Partner with CheckInn", () => openWeb("/partner"), true)}
-      </View>
-
-      {token && (
-        <Button
-          label="Sign out"
-          kind="danger"
-          style={{ marginHorizontal: 16, marginTop: 22 }}
-          onPress={() =>
-            Alert.alert("Sign out of CheckInn?", undefined, [
-              { text: "Cancel", style: "cancel" },
-              { text: "Sign out", style: "destructive", onPress: signOut },
-            ])
-          }
-        />
-      )}
-
-      <Text style={{ textAlign: "center", fontSize: 12, color: t.muted, marginTop: 24 }}>CheckInn {Constants.expoConfig?.version ?? ""}</Text>
-    </ScrollView>
+            <Press
+              onPress={() =>
+                Alert.alert("Sign out?", "You can sign in again any time.", [
+                  { text: "Cancel", style: "cancel" },
+                  {
+                    text: "Sign out",
+                    style: "destructive",
+                    onPress: async () => {
+                      await signOut();
+                      force((n) => n + 1);
+                    },
+                  },
+                ])
+              }
+              style={{ marginTop: 24, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 12, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, paddingVertical: 14 }}
+            >
+              <Icon name="logout" size={20} color={t.red} />
+              <Text style={{ fontSize: 16, fontWeight: "600", color: t.red }}>Sign out</Text>
+            </Press>
+          </>
+        )}
+        <Text style={{ marginTop: 24, textAlign: "center", fontSize: 12, color: t.muted }}>CheckInn {Constants.expoConfig?.version ?? ""}</Text>
+      </ScrollView>
+      <TopBar />
+    </View>
   );
 }

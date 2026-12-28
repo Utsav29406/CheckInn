@@ -1,29 +1,13 @@
-import { View } from "react-native";
-import { brand } from "../lib/theme";
+import Svg, { Circle, Path, Rect } from "react-native-svg";
 import type { FoodType } from "../lib/api";
 
-/** India's veg / non-veg mark: a green dot or a red triangle in a square. */
-export function FoodMark({ type, size = 14 }: { type: FoodType; size?: number }) {
-  const color = type === "veg" ? brand.veg : brand.nonveg;
-  const inner = size * 0.5;
+/** The familiar Indian food symbol: green dot for pure veg, red triangle for non-veg (as on the website). */
+export function FoodMark({ type, size = 14, color }: { type: FoodType; size?: number; color?: string }) {
+  const c = color ?? (type === "veg" ? "#15803d" : "#b42318");
   return (
-    <View style={{ width: size, height: size, borderWidth: 1.5, borderColor: color, borderRadius: 3, alignItems: "center", justifyContent: "center" }}>
-      {type === "veg" ? (
-        <View style={{ width: inner, height: inner, borderRadius: inner / 2, backgroundColor: color }} />
-      ) : (
-        <View
-          style={{
-            width: 0,
-            height: 0,
-            borderLeftWidth: inner / 2,
-            borderRightWidth: inner / 2,
-            borderBottomWidth: inner * 0.9,
-            borderLeftColor: "transparent",
-            borderRightColor: "transparent",
-            borderBottomColor: color,
-          }}
-        />
-      )}
-    </View>
+    <Svg width={size} height={size} viewBox="0 0 16 16">
+      <Rect x={1} y={1} width={14} height={14} rx={2} fill="#fff" stroke={c} strokeWidth={1.6} />
+      {type === "veg" ? <Circle cx={8} cy={8} r={3.6} fill={c} /> : <Path d="M8 4.2l4.1 7.1H3.9z" fill={c} />}
+    </Svg>
   );
 }

@@ -1,24 +1,32 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, Linking, Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Linking, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { api, fmtDate, fmtTime, img, inr, type Booking } from "../../lib/api";
+import { api, fmtTime, type Booking } from "../../lib/api";
 import { brand, fonts, useTheme } from "../../lib/theme";
 import { useSession } from "../../lib/session";
-import { Button } from "../../components/ui";
+import { TopBar, useTopBarHeight } from "../../components/TopBar";
+import { Icon, type IconName } from "../../components/Icon";
+import { PrintedInvoice } from "../../components/PrintedInvoice";
+import { PageSkeleton, Press, SignInPrompt } from "../../components/ui";
+import { CancelButton, directionsTo, feeLabel } from "../../components/BookingBits";
 
+const LONG_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const LONG_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+/** One booking (the website's /bookings/CODE). Straight after booking, the invoice prints first. */
 export default function BookingScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { code, new: isNew } = useLocalSearchParams<{ code: string; new?: string }>();
+  const top = useTopBarHeight();
+  const { code, new: fresh } = useLocalSearchParams<{ code: string; new?: string }>();
   const { token } = useSession();
   const [b, setB] = useState<Booking | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [cancelling, setCancelling] = useState(false);
+  const [printing, setPrinting] = useState(fresh === "1");
 
   useEffect(() => {
+    if (!token) return;
     let live = true;
     api<{ booking: Booking }>(`/api/app/bookings/${encodeURIComponent(code)}`, { token }).then(
       (x) => live && setB(x.booking),
@@ -29,127 +37,126 @@ export default function BookingScreen() {
     };
   }, [code, token]);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace("/bookings"));
-
-  if (!b) {
+  if (!token) {
     return (
-      <View style={{ flex: 1, backgroundColor: t.bg, alignItems: "center", justifyContent: "center", padding: 24 }}>
-        {error ? <Text style={{ color: t.muted }}>{error}</Text> : <ActivityIndicator color={t.accent} />}
+      <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: top }}>
+        <SignInPrompt title="Sign in to see this booking" text="Bookings are kept with your CheckInn account." />
+        <TopBar />
       </View>
     );
   }
 
-  const cancel = () =>
-    Alert.alert("Cancel this table?", `${b.restaurant.name}, ${fmtDate(b.date)} at ${fmtTime(b.slot)}`, [
-      { text: "Keep it", style: "cancel" },
-      {
-        text: "Cancel table",
-        style: "destructive",
-        onPress: async () => {
-          setCancelling(true);
-          try {
-            const x = await api<{ booking: Booking }>(`/api/app/bookings/${encodeURIComponent(code)}`, { token, method: "DELETE" });
-            setB(x.booking);
-          } catch (e) {
-            Alert.alert("Couldn't cancel", (e as Error).message);
-          }
-          setCancelling(false);
-        },
-      },
-    ]);
-
-  const directions = () => {
-    const q = encodeURIComponent(`${b.restaurant.name}, ${b.restaurant.address}`);
-    Linking.openURL(Platform.OS === "ios" ? `http://maps.apple.com/?q=${q}` : `geo:0,0?q=${q}`);
-  };
-
-  const cancelled = b.status === "cancelled";
-  const fee =
-    b.amount > 0
-      ? `${inr(b.amount)} ${b.payment_status === "paid" ? "paid" : b.payment_status === "review" ? "paid, being checked" : "to pay at the restaurant"}`
-      : b.coupon_discount > 0
-        ? "Free with your offer"
-        : "Free";
+  const cancelled = b ? b.status !== "confirmed" : false;
+  const fee = b && feeLabel(b);
+  const d = b ? new Date(`${b.date}T00:00:00Z`) : null;
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <ScrollView contentContainerStyle={{ paddingTop: insets.top + 56, paddingHorizontal: 16, paddingBottom: insets.bottom + 40 }}>
-        {isNew === "1" && !cancelled && (
-          <View style={{ alignItems: "center", marginBottom: 18 }}>
-            <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: brand[600], alignItems: "center", justifyContent: "center" }}>
-              <Ionicons name="checkmark" size={36} color={brand.gold300} />
-            </View>
-            <Text style={{ fontFamily: fonts.display, fontSize: 26, color: t.text, marginTop: 12 }}>Table booked!</Text>
-            <Text style={{ fontSize: 15, color: t.muted, marginTop: 2 }}>{"We've sent the details to your email."}</Text>
-          </View>
-        )}
-
-        <View style={{ backgroundColor: t.card, borderRadius: 22, overflow: "hidden", borderWidth: 0.5, borderColor: t.line, opacity: cancelled ? 0.7 : 1 }}>
-          <Image source={img(b.restaurant.image_url)} style={{ height: 140 }} contentFit="cover" />
-          <View style={{ padding: 16 }}>
-            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-              <Text style={{ fontFamily: fonts.display, fontSize: 22, color: t.text, flex: 1 }}>{b.restaurant.name}</Text>
-              <View style={{ backgroundColor: cancelled ? "rgba(179,38,30,0.12)" : brand[50], borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 }}>
-                <Text style={{ fontSize: 12, fontWeight: "700", color: cancelled ? brand.nonveg : brand[600] }}>{cancelled ? "Cancelled" : "Confirmed"}</Text>
+      <ScrollView contentContainerStyle={{ paddingTop: top + 24, paddingBottom: insets.bottom + 40, paddingHorizontal: 16 }} contentInsetAdjustmentBehavior="never">
+        {!b && !error && <PageSkeleton />}
+        {error && <Text style={{ color: t.red }}>{error}</Text>}
+        {b && d && (
+          <>
+            <View style={{ borderRadius: 24, backgroundColor: t.card, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: t.hair, shadowColor: "#000", shadowOpacity: 0.15, shadowRadius: 25, shadowOffset: { width: 0, height: 20 } }}>
+              <View style={{ paddingHorizontal: 32, paddingVertical: 40, alignItems: "center", backgroundColor: cancelled ? (t.dark ? "rgba(38,50,46,0.8)" : "rgba(18,22,20,0.8)") : brand[600] }}>
+                <Icon name={cancelled ? "circle-x" : "circle-check"} size={56} color={cancelled ? "rgba(255,255,255,0.7)" : brand.gold300} />
+                <Text style={{ marginTop: 16, fontFamily: fonts.display, fontSize: 30, color: "#fff", textAlign: "center" }}>{cancelled ? "Booking cancelled" : "Table confirmed!"}</Text>
+                <Text style={{ marginTop: 8, fontSize: 16, color: "rgba(255,255,255,0.75)", textAlign: "center" }}>
+                  {cancelled ? "This reservation is no longer active." : `See you at ${b.restaurant.name}, ${b.name.split(" ")[0]}.`}
+                </Text>
+              </View>
+              <View style={{ paddingHorizontal: 32, paddingVertical: 24, alignItems: "center", borderBottomWidth: 2, borderStyle: "dashed", borderBottomColor: t.line }}>
+                <Text style={{ fontSize: 12, fontWeight: "600", letterSpacing: 1.6, color: t.muted }}>BOOKING CODE</Text>
+                <Text style={{ marginTop: 4, fontFamily: fonts.mono, fontSize: 30, fontWeight: "700", letterSpacing: 9, color: t.green }}>{b.code}</Text>
+                <View style={{ position: "absolute", bottom: -12, left: -12, width: 24, height: 24, borderRadius: 12, backgroundColor: t.bg }} />
+                <View style={{ position: "absolute", bottom: -12, right: -12, width: 24, height: 24, borderRadius: 12, backgroundColor: t.bg }} />
+              </View>
+              <View style={{ paddingHorizontal: 32, paddingVertical: 24, gap: 16 }}>
+                <Row icon="map-pin" label="Restaurant">
+                  <Text onPress={() => router.push(`/restaurant/${b.restaurant.slug}`)} style={{ fontSize: 16, fontWeight: "600", color: t.text }}>
+                    {b.restaurant.name}
+                  </Text>
+                  <Text style={{ fontSize: 14, color: t.muted }}>
+                    {b.restaurant.area}, {b.restaurant.city}
+                  </Text>
+                </Row>
+                <Row icon="calendar" label="Date">
+                  <Text style={{ fontSize: 16, color: t.text }}>{`${LONG_DAYS[d.getUTCDay()]}, ${d.getUTCDate()} ${LONG_MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`}</Text>
+                </Row>
+                <Row icon="clock" label="Time">
+                  <Text style={{ fontSize: 16, color: t.text }}>{fmtTime(b.slot)}</Text>
+                </Row>
+                <Row icon="users" label="Guests">
+                  <Text style={{ fontSize: 16, color: t.text }}>{b.guests}</Text>
+                </Row>
+                {fee && (
+                  <Row icon="ticket" label="Booking fee">
+                    <Text style={{ fontSize: 16, color: t.text }}>{fee}</Text>
+                  </Row>
+                )}
+                {b.discount_percent > 0 && (
+                  <Row icon="percent" label="Offer">
+                    <Text style={{ fontSize: 16, color: t.text }}>Flat {b.discount_percent}% off the total bill</Text>
+                  </Row>
+                )}
+                {b.request ? (
+                  <View style={{ borderRadius: 12, backgroundColor: t.sand, paddingHorizontal: 16, paddingVertical: 12 }}>
+                    <Text style={{ fontSize: 14, color: t.text }}>“{b.request}”</Text>
+                  </View>
+                ) : null}
+              </View>
+              <View style={{ paddingHorizontal: 32, paddingBottom: 32, gap: 12 }}>
+                <Press onPress={() => router.navigate("/bookings")} style={{ borderRadius: 12, borderWidth: 1, borderColor: t.line, paddingVertical: 12, alignItems: "center" }}>
+                  <Text style={{ fontWeight: "600", fontSize: 16, color: t.text }}>My bookings</Text>
+                </Press>
+                {!cancelled && (
+                  <Press onPress={() => Linking.openURL(directionsTo(b))} style={{ borderRadius: 12, borderWidth: 1, borderColor: t.line, paddingVertical: 12, alignItems: "center", flexDirection: "row", justifyContent: "center", gap: 8 }}>
+                    <Icon name="navigation" size={18} color={t.green} />
+                    <Text style={{ fontWeight: "600", fontSize: 16, color: t.green }}>Directions</Text>
+                  </Press>
+                )}
+                {b.can_cancel && <CancelButton code={b.code} token={token} onCancelled={setB} big />}
               </View>
             </View>
-            <Text style={{ fontSize: 14, color: t.muted, marginTop: 2 }}>
-              {b.restaurant.area}, {b.restaurant.city}
-            </Text>
 
-            <View style={{ flexDirection: "row", marginTop: 16, gap: 10 }}>
-              <Info t={t} icon="calendar-outline" text={fmtDate(b.date)} />
-              <Info t={t} icon="time-outline" text={fmtTime(b.slot)} />
-              <Info t={t} icon="people-outline" text={`${b.guests} ${b.guests === 1 ? "guest" : "guests"}`} />
-            </View>
-
-            <View style={{ borderTopWidth: 1, borderStyle: "dashed", borderColor: t.line, marginVertical: 16 }} />
-
-            <Text style={{ fontSize: 12, color: t.muted, textTransform: "uppercase", letterSpacing: 1 }}>Booking code</Text>
-            <Text selectable style={{ fontSize: 26, fontWeight: "800", letterSpacing: 2, color: t.text, marginTop: 2 }}>
-              {b.code}
-            </Text>
-            <Text style={{ fontSize: 13, color: t.muted, marginTop: 2 }}>Show this at the restaurant.</Text>
-
-            <View style={{ gap: 6, marginTop: 16 }}>
-              <Line t={t} left="Name" right={b.name} />
-              <Line t={t} left="Phone" right={b.phone} />
-              {b.discount_percent > 0 && <Line t={t} left="Discount on bill" right={`${b.discount_percent}% off`} />}
-              {b.coupon_code && <Line t={t} left={`Offer ${b.coupon_code}`} right={`−${inr(b.coupon_discount)}`} />}
-              <Line t={t} left="Table fee" right={fee} />
-              {b.request && <Line t={t} left="Request" right={b.request} />}
-            </View>
-          </View>
-        </View>
-
-        <View style={{ gap: 10, marginTop: 18 }}>
-          {!cancelled && <Button label="Directions" kind="plain" onPress={directions} />}
-          <Button label="View restaurant" kind="plain" onPress={() => router.push(`/restaurant/${b.restaurant.slug}`)} />
-          {b.can_cancel && <Button label="Cancel booking" kind="danger" onPress={cancel} busy={cancelling} />}
-        </View>
+            {!cancelled && b.amount > 0 && b.payment_status === "due" && (
+              <View style={{ marginTop: 24, flexDirection: "row", alignItems: "center", gap: 16, borderRadius: 24, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(214,191,138,0.7)", backgroundColor: t.card, padding: 20 }}>
+                <Icon name="gift" size={36} color={brand.gold500} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: fonts.display, fontSize: 18, color: t.text }}>A scratch card is waiting for you</Text>
+                  <Text style={{ fontSize: 14, color: t.muted }}>Pay the booking fee at the restaurant and it unlocks here. Win up to a free table booking.</Text>
+                </View>
+              </View>
+            )}
+          </>
+        )}
       </ScrollView>
-
-      <Pressable onPress={back} hitSlop={8} style={{ position: "absolute", top: insets.top + 6, left: 16, width: 38, height: 38, borderRadius: 19, backgroundColor: t.field, alignItems: "center", justifyContent: "center" }} accessibilityLabel="Back">
-        <Ionicons name="chevron-back" size={22} color={t.text} />
-      </Pressable>
+      <TopBar />
+      {printing && b && !cancelled && (
+        <PrintedInvoice
+          b={b}
+          onDone={() => {
+            setPrinting(false);
+            // A refresh shows the booking without printing it again.
+            router.setParams({ new: undefined });
+          }}
+        />
+      )}
     </View>
   );
 }
 
-function Info({ t, icon, text }: { t: ReturnType<typeof useTheme>; icon: keyof typeof Ionicons.glyphMap; text: string }) {
+function Row({ icon, label, children }: { icon: IconName; label: string; children: React.ReactNode }) {
+  const t = useTheme();
   return (
-    <View style={{ flex: 1, alignItems: "center", gap: 4, backgroundColor: t.bg, borderRadius: 12, paddingVertical: 10 }}>
-      <Ionicons name={icon} size={18} color={t.accent} />
-      <Text style={{ fontSize: 13, fontWeight: "600", color: t.text }}>{text}</Text>
-    </View>
-  );
-}
-
-function Line({ t, left, right }: { t: ReturnType<typeof useTheme>; left: string; right: string }) {
-  return (
-    <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 16 }}>
-      <Text style={{ fontSize: 14, color: t.muted }}>{left}</Text>
-      <Text style={{ fontSize: 14, color: t.text, fontWeight: "500", flexShrink: 1, textAlign: "right" }}>{right}</Text>
+    <View style={{ flexDirection: "row", gap: 16 }}>
+      <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: t.brand50, alignItems: "center", justifyContent: "center" }}>
+        <Icon name={icon} size={20} color={t.green} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 12, letterSpacing: 0.9, color: t.muted }}>{label.toUpperCase()}</Text>
+        {children}
+      </View>
     </View>
   );
 }

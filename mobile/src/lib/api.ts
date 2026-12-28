@@ -45,11 +45,31 @@ export interface RestaurantDetail {
     capacity_per_slot: number;
     booking_fee: number;
     member_extra: number;
+    /** "12:00 PM – 3:00 PM", "7:00 PM – 11:00 PM" (one line per sitting). */
+    hours: string[];
   };
+  coupons: Coupon[];
   slots: string[];
   open: OpenSlots | null;
   now: { date: string; minutes: number };
   similar: Card[];
+}
+
+/** An offer the guest can use; the best one that fits is applied automatically (their scratch-card wins are "mine"). */
+export interface Coupon {
+  code: string;
+  title: string;
+  kind: "flat" | "percent";
+  value: number;
+  max_discount: number | null;
+  min_guests: number;
+  mine: boolean;
+}
+
+/** What an offer takes off the booking fee (as on the website). */
+export function couponDiscount(c: Pick<Coupon, "kind" | "value" | "max_discount">, fee: number) {
+  const off = c.kind === "flat" ? c.value : Math.floor((fee * c.value) / 100);
+  return Math.max(0, Math.min(off, c.max_discount ?? Infinity, fee));
 }
 
 export interface User {

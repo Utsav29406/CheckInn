@@ -1,274 +1,257 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { router, useFocusEffect } from "expo-router";
 import { Image } from "expo-image";
-import * as WebBrowser from "expo-web-browser";
-import { router } from "expo-router";
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { SITE, fmtTime, getHome, img, inr, type Card, type HomeData, type OpenSlots } from "../../lib/api";
-import { brand, fonts, useTheme, type Theme } from "../../lib/theme";
-import { useSession } from "../../lib/session";
+import Animated, { LinearTransition } from "react-native-reanimated";
+import { getHome, img, inr, type HomeData } from "../../lib/api";
+import { brand, fonts, useTheme } from "../../lib/theme";
+import { nonVegOnScreen, useSession } from "../../lib/session";
+import { openWeb } from "../../lib/web";
+import { TopBar, useTopBarHeight } from "../../components/TopBar";
 import { FoodMark } from "../../components/FoodMark";
+import { Icon, Star } from "../../components/Icon";
+import { Bone, GreenGlow, OpenSlotLinks, Press, SectionHead, VegNote, vegBack, vegFold } from "../../components/ui";
 
-/** Pages the app has no screen for yet open the website inside the app. */
-const openWeb = (path: string) => WebBrowser.openBrowserAsync(SITE + path, { controlsColor: brand[600] });
-const explore = (params: Record<string, string>) => router.navigate({ pathname: "/explore", params });
+const CITIES = ["Ahmedabad", "Mumbai", "Delhi", "Bengaluru", "Pune", "Surat"];
+const move = LinearTransition.duration(400);
 
+/** The phone home screen, as on the website installed from Safari. */
 export default function Home() {
   const t = useTheme();
-  const s = styles(t);
   const insets = useSafeAreaInsets();
-  const { city, setCity, veg, setVeg } = useSession();
+  const top = useTopBarHeight();
+  const { city, setCity, veg } = useSession();
   const [data, setData] = useState<HomeData | null>(null);
-  const [error, setError] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [picking, setPicking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
-
-  const load = useCallback(async () => {
-    try {
-      setData(await getHome(city, veg));
-      setError(false);
-    } catch {
-      setError(true);
-    }
-  }, [city, veg]);
+  // On for a moment after Veg mode is turned off, so the non-veg places coming back slide in.
+  const [back, setBack] = useState(false);
+  const [prevVeg, setPrevVeg] = useState(veg);
+  if (prevVeg !== veg) {
+    setPrevVeg(veg);
+    setBack(!veg);
+  }
+  useEffect(() => {
+    if (!back) return;
+    const id = setTimeout(() => setBack(false), 2500);
+    return () => clearTimeout(id);
+  }, [back]);
 
   useEffect(() => {
     let live = true;
     getHome(city, veg).then(
-      (d) => live && (setData(d), setError(false)),
-      () => live && setError(true),
+      (d) => {
+        if (!live) return;
+        setData(d);
+        setError(null);
+      },
+      (e: Error) => live && setError(e.message),
     );
     return () => {
       live = false;
     };
   }, [city, veg]);
 
-  const refresh = async () => {
-    setRefreshing(true);
-    await load();
-    setRefreshing(false);
+  // For Veg mode's message: how many non-veg places this screen shows.
+  useFocusEffect(
+    useCallback(() => {
+      nonVegOnScreen.count = data ? [...data.offers, ...data.popular].filter((r) => r.food_type === "nonveg").length : 0;
+    }, [data]),
+  );
+
+  const explore = (params: Record<string, string>) => router.navigate({ pathname: "/explore", params: { city, ...params } });
+  const enterBack = (food: string) => (back && food === "nonveg" ? vegBack : undefined);
+  const leave = (food: string, i: number) => (veg && food === "nonveg" ? vegFold(i) : undefined);
+
+  const pickCity = () => {
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions({ title: "Dining in", options: [...CITIES, "Cancel"], cancelButtonIndex: CITIES.length }, (i) => i < CITIES.length && setCity(CITIES[i]));
+    } else {
+      Alert.alert("Dining in", undefined, [...CITIES.map((c) => ({ text: c, onPress: () => setCity(c) })), { text: "Cancel", style: "cancel" as const }]);
+    }
   };
 
   return (
-    <View style={s.screen}>
-      <ScrollView
-        contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: insets.bottom + 100 }}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.accent} />}
-        keyboardShouldPersistTaps="handled"
-      >
-        <View style={[s.row, s.px]}>
-          <Pressable onPress={() => setPicking(true)} style={s.cityBtn} hitSlop={8}>
-            <Ionicons name="location" size={18} color={t.accent} />
-            <Text style={s.city}>{city}</Text>
-            <Ionicons name="chevron-down" size={16} color={t.muted} />
-          </Pressable>
-          <View style={s.vegToggle}>
-            <Text style={[s.small, { color: veg ? brand.veg : t.muted, fontWeight: "600" }]}>Veg</Text>
-            <Switch value={veg} onValueChange={setVeg} trackColor={{ true: brand.veg }} />
+    <View style={{ flex: 1, backgroundColor: t.bg }}>
+      <ScrollView contentContainerStyle={{ paddingTop: top, paddingBottom: insets.bottom + 100 }} keyboardShouldPersistTaps="handled" automaticallyAdjustContentInsets={false} contentInsetAdjustmentBehavior="never">
+        <Pressable onPress={pickCity} style={{ paddingHorizontal: 16, paddingTop: 16, alignSelf: "flex-start" }} accessibilityLabel="City">
+          <Text style={{ fontSize: 11, color: t.muted }}>Dining in</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+            <Text style={{ fontSize: 16, fontWeight: "700", color: t.text }}>{city}</Text>
+            <Icon name="chevron-down" size={16} color={t.green} />
           </View>
-        </View>
+        </Pressable>
 
-        <Text style={[s.h1, s.px]}>
-          Where are you eating <Text style={s.h1Accent}>tonight?</Text>
+        <Text style={{ marginHorizontal: 16, marginTop: 16, fontFamily: fonts.display, fontSize: 28, lineHeight: 35, color: t.text }}>
+          Where are you eating <Text style={{ fontFamily: fonts.displayItalic, color: t.green }}>tonight?</Text>
         </Text>
 
-        <View style={[s.search, { marginHorizontal: 16 }]}>
-          <Ionicons name="search" size={18} color={t.muted} />
+        <View style={{ marginHorizontal: 16, marginTop: 16, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 10, backgroundColor: t.field, paddingHorizontal: 10 }}>
+          <Icon name="search" size={18} color="#8a8a8e" />
           <TextInput
             value={q}
             onChangeText={setQ}
             placeholder="Restaurants, cuisines or areas"
-            placeholderTextColor={t.muted}
+            placeholderTextColor="#8a8a8e"
             returnKeyType="search"
             onSubmitEditing={() => q.trim() && explore({ q: q.trim() })}
-            style={s.searchInput}
+            style={{ flex: 1, paddingVertical: 8, fontSize: 17, color: t.text }}
+            accessibilityLabel="Search restaurants"
           />
         </View>
 
-        {!data && !error && <ActivityIndicator style={{ marginTop: 60 }} color={t.accent} />}
-        {error && !data && (
-          <View style={{ alignItems: "center", marginTop: 60, gap: 12 }}>
-            <Text style={s.muted}>{"Couldn't load restaurants. Check your internet."}</Text>
-            <Pressable onPress={load} style={s.goldBtn}>
-              <Text style={s.goldBtnText}>Try again</Text>
-            </Pressable>
+        {veg ? (
+          <VegNote style={{ marginHorizontal: 16, marginTop: 12 }} />
+        ) : (
+          <View style={{ marginHorizontal: 16, marginTop: 12, flexDirection: "row", gap: 8 }}>
+            {(["veg", "nonveg"] as const).map((f) => (
+              <Press key={f} onPress={() => explore({ food: f })} style={{ flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, backgroundColor: t.card, paddingHorizontal: 14, paddingVertical: 6 }}>
+                <FoodMark type={f} size={14} />
+                <Text style={{ fontSize: 13, fontWeight: "500", color: t.text }}>{f === "veg" ? "Pure veg" : "Non-veg"}</Text>
+              </Press>
+            ))}
           </View>
+        )}
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 16, paddingHorizontal: 16, paddingBottom: 4 }} style={{ marginTop: 20 }}>
+          {(data?.cuisines ?? Array.from({ length: 6 }, (_, i) => ({ name: String(i), image: "" }))).map((c) => (
+            <Press key={c.name} onPress={() => data && explore({ cuisine: c.name })} style={{ width: 64, alignItems: "center", gap: 6 }}>
+              <View style={{ width: 66, height: 66, borderRadius: 33, borderWidth: 3, borderColor: t.dark ? "rgba(255,255,255,0.06)" : "rgba(0,0,0,0.06)", alignItems: "center", justifyContent: "center" }}>
+                <View style={{ width: 60, height: 60, borderRadius: 30, borderWidth: 2, borderColor: t.dark ? t.card : "#fff", overflow: "hidden", backgroundColor: t.sand }}>
+                  {c.image ? <Image source={img(c.image)} style={{ flex: 1 }} contentFit="cover" transition={200} /> : null}
+                </View>
+              </View>
+              <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: "600", color: t.text, textAlign: "center" }}>
+                {data ? c.name : " "}
+              </Text>
+            </Press>
+          ))}
+        </ScrollView>
+
+        {error && !data && <Text style={{ margin: 16, color: t.red }}>{error}</Text>}
+        {!data && !error && (
+          <View style={{ paddingHorizontal: 16 }}>
+            <Bone style={{ height: 24, width: "50%", marginTop: 28 }} />
+            <Bone style={{ height: 190, marginTop: 12 }} />
+            <Bone style={{ height: 24, width: "50%", marginTop: 28 }} />
+            {[0, 1, 2].map((i) => (
+              <Bone key={i} style={{ height: 104, marginTop: 12 }} />
+            ))}
+          </View>
+        )}
+
+        {data && data.offers.length > 0 && (
+          <>
+            <SectionHead title="Tonight's offers" onSeeAll={() => explore({ sort: "offers" })} />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={262} decelerationRate="fast" contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingBottom: 4 }}>
+              {data.offers.map((r, i) => (
+                <Animated.View key={r.id} layout={move} entering={enterBack(r.food_type)} exiting={leave(r.food_type, i)}>
+                  <Press
+                    onPress={() => router.push(`/restaurant/${r.slug}`)}
+                    style={{ width: 250, borderRadius: 16, overflow: "hidden", backgroundColor: t.card, borderWidth: StyleSheet.hairlineWidth, borderColor: t.hair }}
+                  >
+                    <View style={{ height: 128 }}>
+                      <Image source={img(r.image_url)} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+                      <View style={{ position: "absolute", left: 10, top: 10, borderRadius: 8, backgroundColor: brand.gold300, paddingHorizontal: 8, paddingVertical: 4 }}>
+                        <Text style={{ fontSize: 11, fontWeight: "700", color: brand[900] }}>Flat {r.discount_percent}% off</Text>
+                      </View>
+                    </View>
+                    <View style={{ paddingHorizontal: 14, paddingVertical: 12 }}>
+                      <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: "600", color: t.text }}>
+                        {r.name}
+                      </Text>
+                      <View style={{ marginTop: 2, flexDirection: "row", alignItems: "center", gap: 4 }}>
+                        <Star size={14} />
+                        <Text numberOfLines={1} style={{ flex: 1, fontSize: 12, color: t.muted }}>
+                          <Text style={{ fontWeight: "700", color: t.text }}>{r.rating.toFixed(1)}</Text> · {r.area} · {inr(r.price_for_two)} for two
+                        </Text>
+                      </View>
+                    </View>
+                  </Press>
+                </Animated.View>
+              ))}
+            </ScrollView>
+          </>
         )}
 
         {data && (
           <>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.cuisines}>
-              {data.cuisines.map((c) => (
-                <Pressable key={c.name} onPress={() => explore({ cuisine: c.name })} style={s.cuisine}>
-                  <Image source={c.image} style={s.cuisineImg} contentFit="cover" transition={200} />
-                  <Text style={s.cuisineText} numberOfLines={2}>
-                    {c.name}
-                  </Text>
-                </Pressable>
+            <SectionHead title={`Popular in ${data.city}`} onSeeAll={() => explore({ sort: "rating" })} />
+            <View style={{ gap: 12, paddingHorizontal: 16 }}>
+              {data.popular.map((r, i) => (
+                <Animated.View
+                  key={r.id}
+                  layout={move}
+                  entering={enterBack(r.food_type)}
+                  exiting={leave(r.food_type, i)}
+                  style={{ flexDirection: "row", gap: 12, borderRadius: 16, backgroundColor: t.card, padding: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: t.hair }}
+                >
+                  <Pressable onPress={() => router.push(`/restaurant/${r.slug}`)} style={{ width: 84, height: 84, borderRadius: 12, overflow: "hidden" }}>
+                    <Image source={img(r.image_url)} style={{ flex: 1 }} contentFit="cover" transition={200} />
+                  </Pressable>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Pressable onPress={() => router.push(`/restaurant/${r.slug}`)}>
+                      <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 8 }}>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 }}>
+                          <FoodMark type={r.food_type} size={14} />
+                          <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 16, fontWeight: "600", color: t.text }}>
+                            {r.name}
+                          </Text>
+                        </View>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
+                          <Star size={14} />
+                          <Text style={{ fontSize: 12, fontWeight: "700", color: t.text }}>{r.rating.toFixed(1)}</Text>
+                        </View>
+                      </View>
+                      <Text numberOfLines={1} style={{ fontSize: 12, color: t.muted }}>
+                        {r.cuisines} · {r.area}
+                      </Text>
+                    </Pressable>
+                    {r.open && <OpenSlotLinks slug={r.slug} open={r.open} label={false} style={{ marginTop: 8 }} />}
+                  </View>
+                </Animated.View>
               ))}
-            </ScrollView>
-
-            {data.offers.length > 0 && (
-              <>
-                <SectionHead t={t} title="Tonight's offers" onSee={() => explore({ sort: "offers" })} />
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} snapToInterval={262} decelerationRate="fast" contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
-                  {data.offers.map((r) => (
-                    <OfferCard key={r.id} r={r} t={t} />
-                  ))}
-                </ScrollView>
-              </>
-            )}
-
-            <SectionHead t={t} title={`Popular in ${data.city}`} onSee={() => explore({ sort: "rating" })} />
-            <View style={{ paddingHorizontal: 16, gap: 12 }}>
-              {data.popular.map((r) => (
-                <PopularRow key={r.id} r={r} t={t} />
-              ))}
-              {data.popular.length === 0 && <Text style={s.muted}>{veg ? `No pure veg restaurants in ${data.city} yet.` : `No restaurants in ${data.city} yet.`}</Text>}
             </View>
 
-            <Pressable onPress={() => openWeb("/membership")} style={s.club}>
-              <Ionicons name="diamond" size={26} color={brand.gold400} style={{ position: "absolute", right: 18, top: 18 }} />
-              <Text style={s.eyebrow}>CHECKINN CLUB</Text>
-              <Text style={s.clubTitle}>Up to 15% extra off at partner restaurants</Text>
-              <Text style={s.clubText}>Priority prime-time tables and members-only tasting nights. From ₹999 a year.</Text>
-              <View style={[s.goldBtn, { alignSelf: "flex-start", marginTop: 12 }]}>
-                <Text style={s.goldBtnText}>See plans</Text>
+            <Press onPress={() => openWeb("/membership")} style={{ marginHorizontal: 16, marginTop: 28, borderRadius: 20, padding: 20, overflow: "hidden" }}>
+              <GreenGlow />
+              <View style={{ position: "absolute", right: 16, top: 16 }}>
+                <Icon name="crown" size={32} color={brand.gold400} />
               </View>
-            </Pressable>
+              <Text style={{ fontSize: 11, fontWeight: "600", letterSpacing: 1.6, color: brand.gold400 }}>CHECKINN CLUB</Text>
+              <Text style={{ marginTop: 4, fontFamily: fonts.display, fontSize: 20, lineHeight: 26, color: "#fff", paddingRight: 40 }}>Up to 15% extra off at partner restaurants</Text>
+              <Text style={{ marginTop: 4, fontSize: 14, lineHeight: 20, color: "rgba(255,255,255,0.75)" }}>Priority prime-time tables and members-only tasting nights. From ₹999 a year.</Text>
+              <View style={{ marginTop: 12, alignSelf: "flex-start", borderRadius: 999, backgroundColor: brand.gold400, paddingHorizontal: 16, paddingVertical: 8 }}>
+                <Text style={{ fontSize: 14, fontWeight: "700", color: brand[900] }}>See plans</Text>
+              </View>
+            </Press>
+
+            <Press
+              onPress={() => openWeb("/offers")}
+              style={{ marginHorizontal: 16, marginTop: 16, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, backgroundColor: t.goldTint, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1, borderColor: "rgba(214,191,138,0.4)" }}
+            >
+              <Icon name="gift" size={24} color={t.dark ? brand.gold400 : brand.gold600} />
+              <View style={{ flex: 1 }}>
+                <Text style={{ fontSize: 14, fontWeight: "700", color: t.text }}>Offers & scratch cards</Text>
+                <Text style={{ fontSize: 14, color: t.muted }}>Offers taken off when you book, and a scratch card for every table you pay for</Text>
+              </View>
+              <Icon name="chevron-right" size={16} color={t.muted} />
+            </Press>
+
+            <Press
+              onPress={() => openWeb("/partner")}
+              style={{ marginHorizontal: 16, marginTop: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: 16, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, paddingHorizontal: 16, paddingVertical: 14 }}
+            >
+              <Text style={{ fontSize: 14, color: t.text }}>
+                <Text style={{ fontWeight: "700" }}>Own a restaurant?</Text> <Text style={{ color: t.muted }}>Partner with CheckInn</Text>
+              </Text>
+              <Icon name="chevron-right" size={16} color={t.muted} />
+            </Press>
           </>
         )}
       </ScrollView>
-
-      <Modal visible={picking} transparent animationType="fade" onRequestClose={() => setPicking(false)}>
-        <Pressable style={s.backdrop} onPress={() => setPicking(false)}>
-          <View style={[s.sheet, { paddingBottom: insets.bottom + 12 }]}>
-            <Text style={s.sheetTitle}>Choose your city</Text>
-            {(data?.cities ?? [city]).map((c) => (
-              <Pressable
-                key={c}
-                onPress={() => {
-                  setCity(c);
-                  setPicking(false);
-                }}
-                style={s.sheetRow}
-              >
-                <Text style={[s.sheetCity, c === city && { color: t.accent, fontWeight: "700" }]}>{c}</Text>
-                {c === city && <Ionicons name="checkmark" size={20} color={t.accent} />}
-              </Pressable>
-            ))}
-          </View>
-        </Pressable>
-      </Modal>
+      <TopBar />
     </View>
   );
 }
-
-function SectionHead({ t, title, onSee }: { t: Theme; title: string; onSee: () => void }) {
-  return (
-    <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", marginHorizontal: 16, marginTop: 28, marginBottom: 12 }}>
-      <Text style={{ fontSize: 22, fontWeight: "700", color: t.text, letterSpacing: -0.4 }}>{title}</Text>
-      <Pressable onPress={onSee} hitSlop={8}>
-        <Text style={{ fontSize: 16, color: t.accent }}>See all</Text>
-      </Pressable>
-    </View>
-  );
-}
-
-function OfferCard({ r, t }: { r: Card; t: Theme }) {
-  const s = styles(t);
-  return (
-    <Pressable onPress={() => router.push(`/restaurant/${r.slug}`)} style={s.offer}>
-      <Image source={img(r.image_url)} style={{ height: 128 }} contentFit="cover" transition={200} />
-      <View style={s.badge}>
-        <Text style={s.badgeText}>Flat {r.discount_percent}% off</Text>
-      </View>
-      <View style={{ padding: 12 }}>
-        <Text style={s.name} numberOfLines={1}>
-          {r.name}
-        </Text>
-        <Text style={s.small} numberOfLines={1}>
-          <Text style={{ color: brand.gold500 }}>★ </Text>
-          <Text style={{ color: t.text, fontWeight: "700" }}>{r.rating.toFixed(1)}</Text> · {r.area} · {inr(r.price_for_two)} for two
-        </Text>
-      </View>
-    </Pressable>
-  );
-}
-
-function PopularRow({ r, t }: { r: Card & { open: OpenSlots | null }; t: Theme }) {
-  const s = styles(t);
-  return (
-    <View style={s.popular}>
-      <Pressable onPress={() => router.push(`/restaurant/${r.slug}`)}>
-        <Image source={img(r.image_url)} style={s.popularImg} contentFit="cover" transition={200} />
-      </Pressable>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Pressable onPress={() => router.push(`/restaurant/${r.slug}`)}>
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <FoodMark type={r.food_type} />
-            <Text style={[s.name, { flex: 1 }]} numberOfLines={1}>
-              {r.name}
-            </Text>
-            <Text style={{ fontSize: 12, fontWeight: "700", color: t.text }}>
-              <Text style={{ color: brand.gold500 }}>★</Text> {r.rating.toFixed(1)}
-            </Text>
-          </View>
-          <Text style={s.small} numberOfLines={1}>
-            {r.cuisines} · {r.area}
-          </Text>
-        </Pressable>
-        {r.open && r.open.slots.length > 0 && (
-          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 8 }}>
-            {r.open.slots.map((slot) => (
-              <Pressable key={slot} onPress={() => router.push({ pathname: "/book/[slug]", params: { slug: r.slug, date: r.open!.date, slot } })} style={({ pressed }) => [s.slot, pressed && { backgroundColor: t.accent }]}>
-                {({ pressed }) => <Text style={[s.slotText, pressed && { color: t.card }]}>{fmtTime(slot)}</Text>}
-              </Pressable>
-            ))}
-          </View>
-        )}
-      </View>
-    </View>
-  );
-}
-
-const styles = (t: Theme) =>
-  StyleSheet.create({
-    screen: { flex: 1, backgroundColor: t.bg },
-    px: { paddingHorizontal: 16 },
-    row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-    cityBtn: { flexDirection: "row", alignItems: "center", gap: 4 },
-    city: { fontSize: 17, fontWeight: "700", color: t.text },
-    vegToggle: { flexDirection: "row", alignItems: "center", gap: 6 },
-    h1: { fontFamily: fonts.display, fontSize: 28, lineHeight: 34, color: t.text, marginTop: 16 },
-    h1Accent: { fontFamily: fonts.displayItalic, color: t.accent },
-    search: { flexDirection: "row", alignItems: "center", gap: 8, backgroundColor: t.field, borderRadius: 12, paddingHorizontal: 12, marginTop: 16 },
-    searchInput: { flex: 1, fontSize: 17, paddingVertical: 10, color: t.text },
-    cuisines: { paddingHorizontal: 16, gap: 16, marginTop: 20 },
-    cuisine: { width: 64, alignItems: "center", gap: 6 },
-    cuisineImg: { width: 60, height: 60, borderRadius: 30, borderWidth: 2, borderColor: t.card },
-    cuisineText: { fontSize: 12, fontWeight: "600", color: t.text, textAlign: "center" },
-    offer: { width: 250, backgroundColor: t.card, borderRadius: 16, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: t.line },
-    badge: { position: "absolute", left: 10, top: 10, backgroundColor: brand.gold300, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
-    badgeText: { fontSize: 11, fontWeight: "700", color: brand[900] },
-    name: { fontSize: 16, fontWeight: "600", color: t.text },
-    small: { fontSize: 12, color: t.muted, marginTop: 2 },
-    muted: { color: t.muted },
-    popular: { flexDirection: "row", gap: 12, backgroundColor: t.card, borderRadius: 16, padding: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: t.line },
-    popularImg: { width: 84, height: 84, borderRadius: 12 },
-    slot: { borderWidth: 1, borderColor: t.accent, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 4 },
-    slotText: { fontSize: 12, fontWeight: "600", color: t.accent },
-    club: { marginHorizontal: 16, marginTop: 28, borderRadius: 20, padding: 20, backgroundColor: brand[900], overflow: "hidden" },
-    eyebrow: { fontSize: 11, fontWeight: "600", letterSpacing: 2, color: brand.gold400 },
-    clubTitle: { fontFamily: fonts.display, fontSize: 20, color: "#fff", marginTop: 4, marginRight: 30 },
-    clubText: { fontSize: 14, color: "rgba(255,255,255,0.75)", marginTop: 4 },
-    goldBtn: { backgroundColor: brand.gold400, borderRadius: 999, paddingHorizontal: 16, paddingVertical: 8 },
-    goldBtnText: { fontSize: 14, fontWeight: "700", color: brand[900] },
-    backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.4)", justifyContent: "flex-end" },
-    sheet: { backgroundColor: t.card, borderTopLeftRadius: 20, borderTopRightRadius: 20, paddingTop: 16 },
-    sheetTitle: { fontSize: 17, fontWeight: "700", color: t.text, textAlign: "center", marginBottom: 8 },
-    sheetRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, paddingVertical: 14 },
-    sheetCity: { fontSize: 17, color: t.text },
-  });
