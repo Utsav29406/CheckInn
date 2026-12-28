@@ -480,8 +480,8 @@ html[data-ios-app][data-opening="on"] body { animation: opening-ground 2.35s ste
    highlight on the top-left edge, a softer one bottom-right and a faint shade low down. */
 [data-os="ios"] .tab-glass {
   background: rgba(255, 255, 255, 0.04);
-  -webkit-backdrop-filter: saturate(1.25) brightness(1.06);
-  backdrop-filter: saturate(1.25) brightness(1.06);
+  -webkit-backdrop-filter: url(#tab-lg) saturate(1.25) brightness(1.06);
+  backdrop-filter: url(#tab-lg) saturate(1.25) brightness(1.06);
   box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.8), inset 2px 2.5px 1px -1.5px #fff, inset -2px -2.5px 1px -1.5px rgba(255, 255, 255, 0.6),
     inset 0 0 12px rgba(255, 255, 255, 0.2), inset 0 -10px 16px -12px rgba(0, 0, 0, 0.2), 0 8px 24px -8px rgba(0, 0, 0, 0.28);
 }
@@ -511,7 +511,8 @@ html[data-ios-app][data-opening="on"] body { animation: opening-ground 2.35s ste
    so it shows on light and dark pages alike. No backdrop-filter here: a blurred element moving inside the blurred bar
    flickers on iPhone. It swells while a finger is on a tab and lifts out of the bar while it is dragged. */
 [data-os="ios"] .tab-drop {
-  background: radial-gradient(120% 90% at 50% 0%, rgba(255, 255, 255, 0.26), rgba(255, 255, 255, 0.06) 60%, rgba(255, 255, 255, 0.12));
+  /* the shine on top slides the other way as the lens tilts (--ry, --rx set by MobileTabBar) */
+  background: radial-gradient(90% 90% at calc(50% - var(--ry, 0) * 2%) calc(0% + var(--rx, 0) * 2%), rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.06) 60%, rgba(255, 255, 255, 0.12));
   box-shadow: 0 0 0 0.75px rgba(6, 31, 25, 0.22), inset 0 0 0 1px rgba(255, 255, 255, 0.9), inset 0 1.5px 2px rgba(255, 255, 255, 0.95),
     inset 0 -2px 6px -2px rgba(255, 255, 255, 0.7), inset 0 0 12px rgba(255, 255, 255, 0.28), 0 2px 8px -2px rgba(0, 0, 0, 0.18);
   transition: scale 0.4s cubic-bezier(0.3, 1.6, 0.5, 1), inset 0.4s cubic-bezier(0.3, 1.5, 0.5, 1), box-shadow 0.3s;
@@ -534,33 +535,6 @@ html[data-ios-app][data-opening="on"] body { animation: opening-ground 2.35s ste
 [data-os="ios"] .tab-drop > s:nth-of-type(3) { transform: translateZ(-6px); }
 [data-os="ios"] .tab-drop > s:nth-of-type(4) { transform: translateZ(-8px); box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55), 0 6px 14px -4px rgba(0, 0, 0, 0.25); }
 [data-os="ios"] .tab-drop[data-lift] > s { opacity: 1; }
-/* Light sweep: when the tab changes (and once when the app opens) a beam of light glides across the bar in the direction
-   moved, and the rim flashes as it passes. Light mode: behind the icons, with warm edges so white on white still shows. */
-.tab-glint { display: none; }
-[data-os="ios"] .tab-glint { display: block; position: absolute; inset: 0; border-radius: inherit; overflow: hidden; pointer-events: none; }
-[data-os="ios"] .tab-glint b {
-  position: absolute;
-  top: -40%;
-  bottom: -40%;
-  left: 0;
-  width: 30%;
-  opacity: 0;
-  background: linear-gradient(90deg, transparent, rgba(214, 191, 138, 0.16) 22%, rgba(255, 255, 255, 0.85) 42%, #fff 47% 53%, rgba(255, 255, 255, 0.85) 58%, rgba(214, 191, 138, 0.16) 78%, transparent);
-  filter: drop-shadow(0 0 6px rgba(168, 136, 74, 0.35));
-}
-[data-os="ios"] .tab-glint i {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 2px;
-  opacity: 0;
-  filter: drop-shadow(0 0 3px #fff);
-  background: linear-gradient(90deg, transparent 0 38%, #fff 46%, #fff 54%, transparent 62% 100%) no-repeat;
-  background-size: 300% 100%;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-}
 /* The rim: thicker than the bar's and bright all the way round, brightest top-left and bottom-right. */
 [data-os="ios"] .tab-drop::before {
   padding: 1.5px;
@@ -770,8 +744,8 @@ html.dark .frosted-pill { background: #1f4236; }
    tab light green. (data-os sits on <html> itself, hence html.dark[data-os].) */
 html.dark[data-os="ios"] .tab-glass {
   background: rgb(255 255 255 / 0.015);
-  -webkit-backdrop-filter: saturate(1.35) brightness(1.12);
-  backdrop-filter: saturate(1.35) brightness(1.12);
+  -webkit-backdrop-filter: url(#tab-lg) saturate(1.35) brightness(1.12);
+  backdrop-filter: url(#tab-lg) saturate(1.35) brightness(1.12);
   box-shadow: inset 0 0 0 0.5px rgb(255 255 255 / 0.4), inset 2px 2.5px 1px -1.5px rgb(255 255 255 / 0.6), inset -2px -2.5px 1px -1.5px rgb(255 255 255 / 0.3),
     inset 0 0 12px rgb(255 255 255 / 0.06), 0 10px 30px -10px rgb(0 0 0 / 0.6);
 }
@@ -782,7 +756,7 @@ html.dark[data-os="ios"] .tab-glass a { color: #f4f3ee; text-shadow: 0 1px 3px r
 html.dark[data-os="ios"] .tab-glass a[data-on] { color: #8fe0bd; }
 html.dark[data-os="ios"] .tab-glass a svg { filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.45)); }
 html.dark[data-os="ios"] .tab-drop {
-  background: radial-gradient(120% 90% at 50% 0%, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0.02) 60%, rgb(255 255 255 / 0.06));
+  background: radial-gradient(90% 90% at calc(50% - var(--ry, 0) * 2%) calc(0% + var(--rx, 0) * 2%), rgb(255 255 255 / 0.14), rgb(255 255 255 / 0.02) 60%, rgb(255 255 255 / 0.06));
   box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.35), inset 0 0 0 0.75px rgb(255 255 255 / 0.3), inset 0 1px 1.5px rgb(255 255 255 / 0.35),
     inset 0 -2px 5px -3px rgb(255 255 255 / 0.2), 0 2px 8px -3px rgb(0 0 0 / 0.4);
 }
@@ -797,12 +771,6 @@ html.dark[data-os="ios"] .tab-drop[data-lift] {
 html.dark[data-os="ios"] .tab-drop[data-lift]::after { opacity: 0.45; }
 html.dark[data-os="ios"] .tab-drop > s { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.45); background: rgb(255 255 255 / 0.025); }
 html.dark[data-os="ios"] .tab-drop > s:nth-of-type(4) { box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.3), 0 8px 18px -4px rgb(0 0 0 / 0.6); }
-html.dark[data-os="ios"] .tab-glint { z-index: 5; }
-html.dark[data-os="ios"] .tab-glint b {
-  mix-blend-mode: plus-lighter;
-  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.1) 25%, rgb(255 255 255 / 0.45) 42%, rgb(255 255 255 / 0.9) 47% 53%, rgb(255 255 255 / 0.45) 58%, rgb(255 255 255 / 0.1) 75%, transparent);
-  filter: none;
-}
 html.dark .tab-avatar { box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.45), 0 1px 4px rgb(0 0 0 / 0.4); }
 html.dark[data-os="ios"] .tab-glass a[data-on] .tab-avatar { box-shadow: 0 0 0 2px #8fe0bd, 0 0 0 3.5px rgb(255 255 255 / 0.35); }
 html.dark .stb-knob { background: #faf8f3; }
