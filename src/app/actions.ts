@@ -1,6 +1,5 @@
 "use server";
 
-import bcrypt from "bcryptjs";
 import QRCode from "qrcode";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -10,13 +9,14 @@ import { PUSH_COOKIE, pushBookingConfirmed, unlinkPushDevice } from "@/lib/push"
 import { db, query, transaction } from "@/lib/db";
 import { destroySession, getCurrentUser, safeNext, validBookingToken } from "@/lib/auth";
 import { beginSignIn } from "@/lib/twostep";
+import { checkPassword, createPasswordAccount } from "@/lib/password-auth";
 import { cancelUpcomingBooking, isEmail, isName, isPhone, payPendingBooking, placeBooking, releasePendingBooking } from "@/lib/booking-core";
 import { HOLDS_SEAT, PAYMENT_HOLD_MINUTES } from "@/lib/restaurants";
 import { upiDemo, upiEnabled, upiId, upiLink } from "@/lib/payments";
 import { decideCheckInnPay, upiPayLink, type CheckInnPayBody } from "@/lib/checkinnpay";
 export type { CheckInnPayBody } from "@/lib/checkinnpay";
-import { sendBookingConfirmation, sendCancellationEmails, sendListingReceived, sendLockoutAlert, sendMembershipDecision, sendMembershipPaymentReceived } from "@/lib/email";
-import { LOGIN_LIMIT, clearAttempts, clientIp, forgetLatestAttempt, onceADay, recentAttempts, recordAttempt, requestSummary } from "@/lib/limits";
+import { sendBookingConfirmation, sendCancellationEmails, sendListingReceived, sendMembershipDecision, sendMembershipPaymentReceived } from "@/lib/email";
+import { clientIp, recentAttempts, recordAttempt } from "@/lib/limits";
 import { CITIES, PLANS } from "@/lib/constants";
 import { parseLocation, savePhoto } from "@/lib/images";
 import { findOrCreateGoogleUser, googleConfig, verifyGoogleCredential } from "@/lib/google";
@@ -44,49 +44,15 @@ export type FormState = { error?: string; success?: string; upi?: UpiRequest } |
 const str = (fd: FormData, key: string) => String(fd.get(key) ?? "").trim();
 
 export async function signup(_: FormState, fd: FormData): Promise<FormState> {
-  const name = str(fd, "name");
-  const email = str(fd, "email").toLowerCase();
-  const phone = str(fd, "phone");
-  const password = str(fd, "password");
-  if (!isName(name)) return { error: "Please enter your full name (up to 120 characters)." };
-  if (!isEmail(email)) return { error: "Please enter a valid email address." };
-  if (phone && !isPhone(phone)) return { error: "Please enter a valid phone number." };
-  if (password.length < 8) return { error: "Password must be at least 8 characters." };
-
-  const hash = await bcrypt.hash(password, 10);
-  const [user] = await query<{ id: number }>(
-    `INSERT INTO users (name, email, phone, password_hash) VALUES ($1, $2, $3, $4)
-     ON CONFLICT (email) DO NOTHING RETURNING id`,
-    [name, email, phone || null, hash],
-  );
-  if (!user) return { error: "An account with this email already exists. Try signing in." };
+  const made = await createPasswordAccount({ name: str(fd, "name"), email: str(fd, "email"), phone: str(fd, "phone"), password: str(fd, "password") });
+  if ("error" in made) return { error: made.error };
   // A new account confirms its email with a code (it's a new device too), then this browser is remembered.
-  redirect(await beginSignIn({ kind: "user", id: user.id, method: "Sign up", welcome: "signup", next: safeNext(str(fd, "next")), quiet: true }));
+  redirect(await beginSignIn({ kind: "user", id: made.id, method: "Sign up", welcome: "signup", next: safeNext(str(fd, "next")), quiet: true }));
 }
 
 export async function login(_: FormState, fd: FormData): Promise<FormState> {
-  const email = str(fd, "email").toLowerCase();
-  const password = str(fd, "password");
-  const ip = await clientIp();
-  const { perEmail, perIp, minutes } = LOGIN_LIMIT;
-  // Each try is counted before the password is checked, so many guesses sent at once can't all slip under the limit.
-  await Promise.all([recordAttempt("login", email), recordAttempt("login-ip", ip)]);
-  if ((await recentAttempts("login", email, minutes)) > perEmail || (await recentAttempts("login-ip", ip, minutes)) > perIp) {
-    return { error: `Too many wrong passwords. Please wait ${minutes} minutes and try again, or use Continue with Google.` };
-  }
-  const [user] = await query<{ id: number; name: string; password_hash: string | null }>(
-    "SELECT id, name, password_hash FROM users WHERE email = $1",
-    [email],
-  );
-  // One message for every failure, so the form doesn't reveal which emails have accounts.
-  if (!user?.password_hash || !(await bcrypt.compare(password, user.password_hash))) {
-    if (user && (await recentAttempts("login", email, minutes)) === perEmail && (await onceADay("lockout-alert", email))) {
-      const req = await requestSummary();
-      after(() => sendLockoutAlert({ to: email, name: user.name, minutes, ...req }));
-    }
-    return { error: "Incorrect email or password. If you signed up with Google, use Continue with Google." };
-  }
-  await Promise.all([clearAttempts("login", email), forgetLatestAttempt("login-ip", ip)]);
+  const user = await checkPassword(str(fd, "email"), str(fd, "password"));
+  if ("error" in user) return { error: user.error };
   // On a new device this asks for a code first (see lib/twostep.ts).
   redirect(await beginSignIn({ kind: "user", id: user.id, method: "Email and password", welcome: "signin", next: safeNext(str(fd, "next")) }));
 }

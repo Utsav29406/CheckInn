@@ -1,7 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
 import * as Linking from "expo-linking";
+import Constants from "expo-constants";
+import { router } from "expo-router";
 import { SITE, api, ApiError, type User } from "./api";
 import { useFx } from "../components/Fx";
 
@@ -10,7 +12,8 @@ export const nonVegOnScreen = { count: 0 };
 
 /*
  * The signed-in guest and the app's preferences (city, Veg mode), kept on the phone.
- * Signing in opens the website's own sign-in in a secure browser sheet; the site then sends the app a token.
+ * Signing in opens the app's own sign-in screen (app/sign-in.tsx): email and password with a code, as on the website,
+ * or Google, whose page opens in a secure browser sheet. Either way the site sends the app a token of its own.
  */
 
 const TOKEN = "checkinn_token";
@@ -20,7 +23,14 @@ interface Session {
   ready: boolean;
   token: string | null;
   user: User | null;
+  /** Opens the sign-in screen; true once signed in, false if it was closed. */
   signIn: () => Promise<boolean>;
+  /** Google's page in a secure browser sheet: the app's token, or null if it was closed. */
+  googleToken: () => Promise<string | null>;
+  /** The sign-in screen got a token: keep it, show the welcome card and close the screen. */
+  finishSignIn: (token: string) => Promise<boolean>;
+  /** The sign-in screen closed without signing in. */
+  endSignIn: () => void;
   signOut: () => Promise<void>;
   refreshUser: () => Promise<void>;
   city: string;
@@ -77,19 +87,49 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const savePrefs = (c: string, v: boolean) => SecureStore.setItemAsync(PREFS, JSON.stringify({ city: c, veg: v })).catch(() => {});
 
-  const signIn = useCallback(async () => {
-    const back = Linking.createURL("auth");
-    const result = await WebBrowser.openAuthSessionAsync(`${SITE}/api/app/auth?redirect=${encodeURIComponent(back)}`, back);
-    if (result.type !== "success") return false;
+  // The caller waiting on signIn(), answered when the sign-in screen finishes or closes.
+  const waiting = useRef<((ok: boolean) => void) | null>(null);
+  const settle = (ok: boolean) => {
+    waiting.current?.(ok);
+    waiting.current = null;
+  };
+
+  const signIn = useCallback(() => {
+    settle(false);
+    return new Promise<boolean>((resolve) => {
+      waiting.current = resolve;
+      router.push("/sign-in");
+    });
+  }, []);
+
+  const googleToken = useCallback(async () => {
+    // Published to Expo and opened in Expo Go, the app's address is a long one; the site only accepts its fixed form.
+    // The browser sheet hands back whatever exp:// address it is sent to, so the fixed one works the same.
+    const made = Linking.createURL("auth");
+    const project = Constants.expoConfig?.extra?.eas?.projectId;
+    const back = made.startsWith("exp://u.expo.dev/") && project ? `exp://u.expo.dev/${project}/--/auth` : made;
+    const result = await WebBrowser.openAuthSessionAsync(`${SITE}/api/app/auth?with=google&redirect=${encodeURIComponent(back)}`, back);
+    if (result.type !== "success") return null;
     const t = Linking.parse(result.url).queryParams?.token;
-    if (typeof t !== "string" || !t) return false;
-    await SecureStore.setItemAsync(TOKEN, t);
-    setToken(t);
-    const u = await loadUser(t);
-    // The welcome card, as on the website after signing in.
-    if (u) fx.welcome(u.name);
-    return true;
-  }, [loadUser, fx]);
+    return typeof t === "string" && t ? t : null;
+  }, []);
+
+  const finishSignIn = useCallback(
+    async (t: string) => {
+      await SecureStore.setItemAsync(TOKEN, t);
+      setToken(t);
+      const u = await loadUser(t);
+      if (!u) return false;
+      if (router.canGoBack()) router.back();
+      // The welcome card, as on the website after signing in.
+      fx.welcome(u.name);
+      settle(true);
+      return true;
+    },
+    [loadUser, fx],
+  );
+
+  const endSignIn = useCallback(() => settle(false), []);
 
   const signOut = useCallback(async () => {
     await SecureStore.deleteItemAsync(TOKEN);
@@ -103,6 +143,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       token,
       user,
       signIn,
+      googleToken,
+      finishSignIn,
+      endSignIn,
       signOut,
       refreshUser: async () => {
         await loadUser(token);
@@ -118,7 +161,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         savePrefs(city, v);
       },
     }),
-    [ready, token, user, signIn, signOut, loadUser, city, veg],
+    [ready, token, user, signIn, googleToken, finishSignIn, endSignIn, signOut, loadUser, city, veg],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -33,6 +33,7 @@ function Screens() {
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="restaurant/[slug]" />
           <Stack.Screen name="booking/[code]" />
+          <Stack.Screen name="sign-in" options={{ presentation: "modal" }} />
         </Stack>
       )}
       {/* The table is set: plays over the app as it opens (the app loads underneath). */}

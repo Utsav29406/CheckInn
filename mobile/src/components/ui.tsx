@@ -467,7 +467,7 @@ export function Segmented<T extends string>({ items, value, onChange, style, ios
   );
 }
 
-/** Signed out: what the website's sign-in would show, with the button that opens it. */
+/** Signed out: a short note with the button that opens the sign-in screen. */
 export function SignInPrompt({ title, text }: { title: string; text: string }) {
   const t = useTheme();
   const { signIn } = useSession();
@@ -486,7 +486,7 @@ export function SignInPrompt({ title, text }: { title: string; text: string }) {
         }}
         style={{ marginTop: 20, borderRadius: 999, backgroundColor: brand[600], paddingHorizontal: 24, paddingVertical: 10, opacity: busy ? 0.7 : 1 }}
       >
-        <Text style={{ color: "#fff", fontWeight: "600", fontSize: 16 }}>{busy ? "Opening…" : "Sign in"}</Text>
+        <Text style={{ color: "#fff", fontWeight: "600", fontSize: 16 }}>Sign in</Text>
       </Press>
       <Text style={{ marginTop: 10, fontSize: 12, color: t.muted }}>New here? You can create an account there too.</Text>
     </View>
