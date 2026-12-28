@@ -29,6 +29,21 @@
       "expo-font",
       "expo-secure-store"
     ],
-    "scheme": "checkinn"
+    "scheme": "checkinn",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "070abbb1-5605-494c-9628-2149ef8d4cd0"
+      }
+    },
+    "owner": "utsav2904",
+    "runtimeVersion": "exposdk:58.0.0",
+    "updates": {
+      "url": "https://u.expo.dev/070abbb1-5605-494c-9628-2149ef8d4cd0"
+    }
   }
 }
