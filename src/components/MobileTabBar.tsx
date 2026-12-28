@@ -79,9 +79,9 @@ export function MobileTabBar({ initial }: { initial?: string }) {
     const host = refr.current;
     const bar = nav.current;
     if (!host || !bar || hidden || document.documentElement.dataset.os !== "ios") return;
-    const N = 8;
-    const STEP = 2.1;
-    const Z_OUT = 1.16;
+    const N = 6;
+    const STEP = 1.7;
+    const Z_OUT = 1.05;
     let layers: HTMLElement[] = [];
     let raf = 0;
     let rebuild = 0;
