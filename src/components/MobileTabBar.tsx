@@ -24,8 +24,7 @@ type Drag = { id: number; startX: number; grip: number; left: number; w: number;
  * The cover can be dragged along the bar with a finger: it lifts out of the bar, follows the finger, stretches with
  * speed, and on release snaps to the nearest tab and opens it. A tap still works as before.
  * iPhone extras: while dragged the lens leans in 3D the way it moves (faster = more), showing the side of the glass, and
- * rocks back flat on release. The bar's edge bends what is behind it (SVG filter #tab-lg; Safari may draw the glass
- * without the bend).
+ * rocks back flat on release.
  */
 export function MobileTabBar({ initial }: { initial?: string }) {
   const pathname = usePathname();
@@ -70,64 +69,6 @@ export function MobileTabBar({ initial }: { initial?: string }) {
     };
   }, [pressed]);
 
-  // iPhone: the bar's glass edge bends what is behind it, as in the preview: an SVG displacement map for a pill, neutral
-  // inside and pushing inwards near the rim (#tab-lg, used by .tab-glass in globals.css). Remade when the bar changes size.
-  const lg = useRef<SVGFilterElement>(null);
-  const lgMap = useRef<SVGFEImageElement>(null);
-  useEffect(() => {
-    const el = nav.current;
-    if (!el || document.documentElement.dataset.os !== "ios") return;
-    let size = "";
-    const make = () => {
-      const w = el.clientWidth;
-      const h = el.clientHeight;
-      if (!w || !h || `${w}x${h}` === size || !lg.current || !lgMap.current) return;
-      size = `${w}x${h}`;
-      const k = 2;
-      const c = document.createElement("canvas");
-      c.width = w * k;
-      c.height = h * k;
-      const g = c.getContext("2d");
-      if (!g) return;
-      const im = g.createImageData(c.width, c.height);
-      const D = im.data;
-      const r = h / 2;
-      const band = 17;
-      for (let y = 0; y < c.height; y++)
-        for (let x = 0; x < c.width; x++) {
-          const px = (x + 0.5) / k;
-          const py = (y + 0.5) / k;
-          const dx = px - Math.max(r, Math.min(w - r, px));
-          const dy = py - r;
-          const dist = Math.hypot(dx, dy) || 1;
-          const d = r - dist;
-          let ox = 0;
-          let oy = 0;
-          if (d >= 0 && d < band) {
-            const t = 1 - d / band;
-            const m = t * t * (3 - 2 * t);
-            ox = (-dx / dist) * m;
-            oy = (-dy / dist) * m;
-          }
-          const i = (y * c.width + x) * 4;
-          D[i] = 128 + ox * 127;
-          D[i + 1] = 128 + oy * 127;
-          D[i + 2] = 128;
-          D[i + 3] = 255;
-        }
-      g.putImageData(im, 0, 0);
-      for (const e of [lg.current, lgMap.current]) {
-        e.setAttribute("width", String(w));
-        e.setAttribute("height", String(h));
-      }
-      lgMap.current.setAttribute("href", c.toDataURL());
-    };
-    make();
-    const ro = new ResizeObserver(make);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
   // ---- iPhone: drag the cover with a finger ----
   const onDown = (e: React.PointerEvent<HTMLElement>) => {
     setPressed(true);
@@ -164,7 +105,6 @@ export function MobileTabBar({ initial }: { initial?: string }) {
     const dr = drop.current;
     if (!dr) return;
     dr.style.setProperty("--ry", ry.toFixed(2));
-    dr.style.setProperty("--rx", String(rx));
     dr.style.transform = ry || rx ? `perspective(340px) rotateX(${rx}deg) rotateY(${ry.toFixed(2)}deg)` : "";
   };
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
@@ -319,20 +259,6 @@ export function MobileTabBar({ initial }: { initial?: string }) {
           );
         })}
       </nav>
-      {/* iPhone: the bending glass edge of the bar (map drawn by the effect above) */}
-      <svg aria-hidden width="0" height="0" className="absolute">
-        <filter ref={lg} id="tab-lg" x="0" y="0" width="350" height="64" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" colorInterpolationFilters="sRGB">
-          <feImage ref={lgMap} x="0" y="0" width="350" height="64" preserveAspectRatio="none" result="map" />
-          <feDisplacementMap in="SourceGraphic" in2="map" scale="32" xChannelSelector="R" yChannelSelector="G" result="dr" />
-          <feColorMatrix in="dr" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r" />
-          <feDisplacementMap in="SourceGraphic" in2="map" scale="30" xChannelSelector="R" yChannelSelector="G" result="dg" />
-          <feColorMatrix in="dg" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g" />
-          <feDisplacementMap in="SourceGraphic" in2="map" scale="28" xChannelSelector="R" yChannelSelector="G" result="db" />
-          <feColorMatrix in="db" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b" />
-          <feBlend in="r" in2="g" mode="screen" result="rg" />
-          <feBlend in="rg" in2="b" mode="screen" />
-        </filter>
-      </svg>
     </div>
   );
 }
