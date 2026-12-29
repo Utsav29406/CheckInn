@@ -1,8 +1,10 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Linking, Platform, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useFocusEffect } from "expo-router";
 import { Image } from "expo-image";
+import * as Haptics from "expo-haptics";
+import Animated, { Easing, FadeInDown, LinearTransition, ZoomIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { SITE, api, fmtDate, fmtTime, img, type Booking } from "../../lib/api";
 import { brand, fonts, shadow, useTheme } from "../../lib/theme";
 import { useSession } from "../../lib/session";
@@ -10,6 +12,9 @@ import { TopBar, useTopBarHeight } from "../../components/TopBar";
 import { Icon } from "../../components/Icon";
 import { CancelButton, directionsTo, feeLabel } from "../../components/BookingBits";
 import { PageSkeleton, Press, Segmented, SignInPrompt } from "../../components/ui";
+import { enter } from "../../components/Page";
+
+const tap = () => Haptics.selectionAsync().catch(() => {});
 
 /** My bookings, as on the website on phones: the next booking as a ticket, Upcoming / Past tabs. */
 export default function Bookings() {
@@ -63,13 +68,16 @@ export default function Bookings() {
           ) : undefined
         }
       >
-        <Text style={ios ? { fontSize: 34, fontWeight: "700", letterSpacing: -0.4, color: t.text } : { fontFamily: fonts.display, fontSize: 28, color: t.text }}>My bookings</Text>
+        <Animated.Text entering={FadeInDown.duration(500)} style={ios ? { fontSize: 34, fontWeight: "700", letterSpacing: -0.4, color: t.text } : { fontFamily: fonts.display, fontSize: 28, color: t.text }}>
+          My bookings
+        </Animated.Text>
         {!token ? (
           <SignInPrompt title="Sign in to see your bookings" text="Your upcoming tables and past visits, in one place." />
         ) : !data ? (
           error ? <Text style={{ marginTop: 16, color: t.red }}>{error}</Text> : <PageSkeleton />
         ) : (
           <>
+            <Animated.View entering={enter(0)}>
             <Segmented
               ios={ios}
               style={{ marginTop: 16 }}
@@ -78,17 +86,32 @@ export default function Bookings() {
                 { id: "past" as const, label: `Past (${past.length})` },
               ]}
               value={tab}
-              onChange={setTab}
+              onChange={(v) => {
+                if (v !== tab) tap();
+                setTab(v);
+              }}
             />
+            </Animated.View>
 
-            {tab === "upcoming" && next && <Ticket b={next} token={token} onChange={load} />}
-            {tab === "upcoming" && later.length > 0 && <Text style={{ marginTop: 24, fontSize: 11, fontWeight: "600", letterSpacing: 1.6, color: t.muted }}>ALSO COMING UP</Text>}
+            {tab === "upcoming" && next && (
+              <Animated.View entering={enter(1)} layout={LinearTransition.duration(300)}>
+                <Ticket b={next} token={token} onChange={load} />
+              </Animated.View>
+            )}
+            {tab === "upcoming" && later.length > 0 && (
+              <Animated.Text entering={enter(2)} style={{ marginTop: 24, fontSize: 11, fontWeight: "600", letterSpacing: 1.6, color: t.muted }}>
+                ALSO COMING UP
+              </Animated.Text>
+            )}
 
             <View style={{ marginTop: 12, gap: 10 }}>
-              {list.map((b) => (
+              {list.map((b, i) => (
+                <Animated.View key={`${tab}-${b.code}`} entering={enter(Math.min(i, 6) + (tab === "upcoming" ? 3 : 1))} layout={LinearTransition.duration(300)}>
                 <Press
-                  key={b.code}
-                  onPress={() => router.push(`/booking/${b.code}`)}
+                  onPress={() => {
+                    tap();
+                    router.push(`/booking/${b.code}`);
+                  }}
                   scale={0.985}
                   style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, backgroundColor: t.card, padding: 10, borderWidth: StyleSheet.hairlineWidth, borderColor: t.hair }}
                 >
@@ -109,18 +132,27 @@ export default function Bookings() {
                     <Icon name="chevron-right" size={16} color={t.muted} />
                   )}
                 </Press>
+                </Animated.View>
               ))}
             </View>
 
             {((tab === "upcoming" && !next) || (tab === "past" && !past.length)) && (
-              <View style={{ marginTop: 56, alignItems: "center" }}>
-                <Icon name="calendar-x" size={44} color={t.muted} />
+              <Animated.View key={tab} entering={enter(1)} style={{ marginTop: 56, alignItems: "center" }}>
+                <Floating>
+                  <Icon name="calendar-x" size={44} color={t.muted} />
+                </Floating>
                 <Text style={{ marginTop: 12, fontFamily: fonts.display, fontSize: 20, color: t.text }}>{tab === "past" ? "No past bookings" : "No upcoming bookings"}</Text>
                 <Text style={{ marginTop: 4, fontSize: 14, color: t.muted }}>Your next great meal is a few taps away.</Text>
-                <Press onPress={() => router.navigate("/explore")} style={{ marginTop: 20, borderRadius: 999, backgroundColor: brand[600], paddingHorizontal: 24, paddingVertical: 10 }}>
+                <Press
+                  onPress={() => {
+                    tap();
+                    router.navigate("/explore");
+                  }}
+                  style={{ marginTop: 20, borderRadius: 999, backgroundColor: brand[600], paddingHorizontal: 24, paddingVertical: 10 }}
+                >
                   <Text style={{ color: "#fff", fontWeight: "600", fontSize: 16 }}>Find a table</Text>
                 </Press>
-              </View>
+              </Animated.View>
             )}
           </>
         )}
@@ -143,10 +175,15 @@ function Ticket({ b, token, onChange }: { b: Booking; token: string; onChange: (
   ];
   return (
     <View style={[{ marginTop: 16, borderRadius: 20, backgroundColor: t.card, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: t.hair }, shadow.card]}>
-      <Press onPress={() => router.push(`/booking/${b.code}`)} scale={0.99} style={{ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: brand[600], padding: 16 }}>
-        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: brand.gold400, alignItems: "center", justifyContent: "center" }}>
+      <Press
+        onPress={() => {
+          tap();
+          router.push(`/booking/${b.code}`);
+        }}
+        scale={0.99} style={{ flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: brand[600], padding: 16 }}>
+        <Animated.View entering={ZoomIn.springify().damping(12).delay(450)} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: brand.gold400, alignItems: "center", justifyContent: "center" }}>
           <Icon name="check" size={20} color={brand[900]} />
-        </View>
+        </Animated.View>
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: fonts.display, fontSize: 18, color: "#fff" }}>Table confirmed</Text>
           <Text numberOfLines={1} style={{ fontSize: 12, color: "rgba(255,255,255,0.75)" }}>
@@ -170,14 +207,21 @@ function Ticket({ b, token, onChange }: { b: Booking; token: string; onChange: (
       </View>
       <View style={{ flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: t.hair }}>
         <View style={{ flex: 1 }}>
-          <Press onPress={() => Linking.openURL(directionsTo(b))} style={{ alignItems: "center", gap: 4, paddingVertical: 12 }}>
+          <Press
+            onPress={() => {
+              tap();
+              Linking.openURL(directionsTo(b));
+            }} style={{ alignItems: "center", gap: 4, paddingVertical: 12 }}>
             <Icon name="navigation" size={20} color={t.green} />
             <Text style={{ fontSize: 12, fontWeight: "600", color: t.green }}>Directions</Text>
           </Press>
         </View>
         <View style={{ flex: 1, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: t.hair }}>
           <Press
-            onPress={() => Share.share({ message: `My table at ${b.restaurant.name}\n${SITE}/bookings/${b.code}`, url: `${SITE}/bookings/${b.code}` }).catch(() => {})}
+            onPress={() => {
+              tap();
+              Share.share({ message: `My table at ${b.restaurant.name}\n${SITE}/bookings/${b.code}`, url: `${SITE}/bookings/${b.code}` }).catch(() => {});
+            }}
             style={{ alignItems: "center", gap: 4, paddingVertical: 12 }}
           >
             <Icon name="share" size={20} color={t.green} />
@@ -192,4 +236,15 @@ function Ticket({ b, token, onChange }: { b: Booking; token: string; onChange: (
       </View>
     </View>
   );
+}
+
+/** Gently bobs its child up and down, like the icons on the Offers and Club pages. */
+function Floating({ children }: { children: React.ReactNode }) {
+  const y = useSharedValue(0);
+  useEffect(() => {
+    const ease = Easing.inOut(Easing.sin);
+    y.set(withRepeat(withSequence(withTiming(1, { duration: 1600, easing: ease }), withTiming(0, { duration: 1600, easing: ease })), -1));
+  }, [y]);
+  const a = useAnimatedStyle(() => ({ transform: [{ translateY: -6 * y.value }] }));
+  return <Animated.View style={a}>{children}</Animated.View>;
 }
