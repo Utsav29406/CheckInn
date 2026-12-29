@@ -34,6 +34,9 @@ function Screens() {
           <Stack.Screen name="restaurant/[slug]" />
           <Stack.Screen name="booking/[code]" />
           <Stack.Screen name="club" />
+          <Stack.Screen name="offers" />
+          <Stack.Screen name="partner" />
+          <Stack.Screen name="security" />
           <Stack.Screen name="sign-in" options={{ presentation: "modal" }} />
         </Stack>
       )}

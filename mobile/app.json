@@ -27,7 +27,19 @@
       "expo-router",
       "expo-web-browser",
       "expo-font",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "CheckInn uses your photos so you can add a picture of your restaurant when you list it."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "CheckInn uses your location to put your restaurant on the map when you list it."
+        }
+      ]
     ],
     "scheme": "checkinn",
     "extra": {

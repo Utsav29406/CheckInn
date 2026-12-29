@@ -7,7 +7,6 @@ import Animated, { LinearTransition } from "react-native-reanimated";
 import { getHome, img, inr, type HomeData } from "../../lib/api";
 import { brand, fonts, useTheme } from "../../lib/theme";
 import { nonVegOnScreen, useSession } from "../../lib/session";
-import { openWeb } from "../../lib/web";
 import { TopBar, useTopBarHeight } from "../../components/TopBar";
 import { FoodMark } from "../../components/FoodMark";
 import { Icon, Star } from "../../components/Icon";
@@ -228,7 +227,7 @@ export default function Home() {
             </Press>
 
             <Press
-              onPress={() => openWeb("/offers")}
+              onPress={() => router.push("/offers")}
               style={{ marginHorizontal: 16, marginTop: 16, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, backgroundColor: t.goldTint, paddingHorizontal: 16, paddingVertical: 14, borderWidth: 1, borderColor: "rgba(214,191,138,0.4)" }}
             >
               <Icon name="gift" size={24} color={t.dark ? brand.gold400 : brand.gold600} />
@@ -240,7 +239,7 @@ export default function Home() {
             </Press>
 
             <Press
-              onPress={() => openWeb("/partner")}
+              onPress={() => router.push("/partner")}
               style={{ marginHorizontal: 16, marginTop: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: 16, borderWidth: 1, borderColor: t.line, backgroundColor: t.card, paddingHorizontal: 16, paddingVertical: 14 }}
             >
               <Text style={{ fontSize: 14, color: t.text }}>

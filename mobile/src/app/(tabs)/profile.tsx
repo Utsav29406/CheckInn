@@ -5,7 +5,6 @@ import { router } from "expo-router";
 import Constants from "expo-constants";
 import { brand, fonts, useTheme } from "../../lib/theme";
 import { useSession } from "../../lib/session";
-import { openWeb } from "../../lib/web";
 import { TopBar, useTopBarHeight } from "../../components/TopBar";
 import { Icon, type IconName } from "../../components/Icon";
 import { GreenGlow, Press } from "../../components/ui";
@@ -83,10 +82,10 @@ export default function Profile() {
 
         <View style={{ marginTop: 24, borderRadius: 16, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: t.hair, gap: StyleSheet.hairlineWidth, backgroundColor: t.hair }}>
           {row("calendar", "My bookings", () => router.navigate("/bookings"))}
-          {row("gift", "Offers & scratch cards", () => openWeb("/offers"))}
+          {row("gift", "Offers & scratch cards", () => router.push("/offers"))}
           {row("crown", "CheckInn Club", () => router.push("/club"))}
-          {row("shield", "Two-step sign-in", () => openWeb("/account/security"))}
-          {row("store", "Partner with us", () => openWeb("/partner"))}
+          {row("shield", "Two-step sign-in", () => router.push("/security"))}
+          {row("store", "Partner with us", () => router.push("/partner"))}
         </View>
 
         <Press
