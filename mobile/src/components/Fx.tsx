@@ -70,7 +70,7 @@ export function FxProvider({ children }: { children: ReactNode }) {
       themeWipe: (x, y) => {
         if (wiping.current) return;
         wiping.current = true;
-        captureScreen({ format: "jpg", quality: 0.92 }).then(
+        captureScreen({ format: "jpg", quality: 0.8 }).then(
           (uri) => setWipe({ id: ++n.current, x, y, uri }),
           () => {
             wiping.current = false;
@@ -365,17 +365,18 @@ function ThemeWipe({ x, y, uri, onShown, onEnd }: { x: number; y: number; uri: s
     if (started.current) return;
     started.current = true;
     onShown(); // the theme changes under the picture of the old page
-    // Two frames so the new colours are drawn underneath, then 0.65s cubic-bezier(0.6, 0, 0.3, 1) as on the site.
+    // Two frames so the new colours are drawn underneath, then the circle opens straight away and slows at the end
+    // (the website's curve starts slowly, which on the phone felt like the tap hadn't worked).
     requestAnimationFrame(() =>
       requestAnimationFrame(() =>
-        p.set(withTiming(r, { duration: 650, easing: Easing.bezier(0.6, 0, 0.3, 1) }, (d) => d && runOnJS(onEnd)())),
+        p.set(withTiming(r, { duration: 520, easing: Easing.bezier(0.25, 0.8, 0.25, 1) }, (d) => d && runOnJS(onEnd)())),
       ),
     );
   }, [onShown, onEnd, p, r]);
 
   // If the picture never reports that it has loaded, carry on anyway.
   useEffect(() => {
-    const id = setTimeout(start, 400);
+    const id = setTimeout(start, 200);
     return () => clearTimeout(id);
   }, [start]);
 
