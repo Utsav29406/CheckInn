@@ -364,14 +364,15 @@ function ThemeWipe({ x, y, uri, onShown, onEnd }: { x: number; y: number; uri: s
   const start = useCallback(() => {
     if (started.current) return;
     started.current = true;
-    onShown(); // the theme changes under the picture of the old page
-    // Two frames so the new colours are drawn underneath, then the circle opens over 0.85s: moving from the start,
+    const twoFrames = (then: () => void) => requestAnimationFrame(() => requestAnimationFrame(then));
+    // The picture reports it has loaded a moment before it is on the screen; changing the colours then showed the new
+    // page for a frame before the picture covered it (the blink). So: two frames for the picture to be drawn, then the
+    // theme changes under it, two frames for the new colours, then the circle opens over 0.85s, moving from the start,
     // gliding through the middle and settling softly at the edges.
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() =>
-        p.set(withTiming(r, { duration: 850, easing: Easing.bezier(0.33, 0.1, 0.2, 1) }, (d) => d && runOnJS(onEnd)())),
-      ),
-    );
+    twoFrames(() => {
+      onShown();
+      twoFrames(() => p.set(withTiming(r, { duration: 850, easing: Easing.bezier(0.33, 0.1, 0.2, 1) }, (d) => d && runOnJS(onEnd)())));
+    });
   }, [onShown, onEnd, p, r]);
 
   // If the picture never reports that it has loaded, carry on anyway.
