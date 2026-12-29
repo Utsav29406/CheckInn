@@ -114,7 +114,7 @@ export function BookingSheet({ open, onClose, d, initialDate, initialSlot }: { o
     // Signed out: sign in first; their details then fill in and they slide again.
     if (!token) {
       await signIn().catch(() => false);
-      return;
+      return false;
     }
     setBusy(true);
     try {
@@ -125,7 +125,10 @@ export function BookingSheet({ open, onClose, d, initialDate, initialSlot }: { o
       });
       // Pay now: the table is held while CheckInn Pay opens; it's booked once paid.
       if (res.pay) setPayment({ code: res.code, amount: res.pay.amount });
-      else booked(res.code);
+      else {
+        booked(res.code);
+        return true;
+      }
     } catch (e) {
       setError((e as Error).message);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});

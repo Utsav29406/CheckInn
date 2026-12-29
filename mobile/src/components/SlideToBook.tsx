@@ -7,10 +7,11 @@ import { Icon } from "./Icon";
 import { Spinner } from "./ui";
 
 /**
- * Drag the circle to the end to book (or tap it), as on the website. If the booking comes back with an error, the circle
- * slides back.
+ * Drag the circle to the end to book (or tap it), as on the website. Once onSubmit has finished the circle slides back,
+ * unless it answered true (booked: the sheet is closing). So it also comes back after an error, a full slot, or signing in
+ * first, which books nothing.
  */
-export function SlideToBook({ label, disabled, busy, onSubmit }: { label: string; disabled: boolean; busy: boolean; onSubmit: () => void }) {
+export function SlideToBook({ label, disabled, busy, onSubmit }: { label: string; disabled: boolean; busy: boolean; onSubmit: () => Promise<boolean | void> | void }) {
   const [w, setW] = useState(0);
   const [done, setDone] = useState(false);
   const x = useSharedValue(0);
@@ -26,19 +27,20 @@ export function SlideToBook({ label, disabled, busy, onSubmit }: { label: string
     setDone(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     // Let the tick show for a moment before moving on.
-    setTimeout(() => st.current.onSubmit(), 180);
+    setTimeout(async () => {
+      let finished: boolean | void = false;
+      try {
+        finished = await st.current.onSubmit();
+      } finally {
+        if (finished !== true) setDone(false);
+      }
+    }, 180);
   };
   const submitRef = useRef(submit);
   useEffect(() => {
     submitRef.current = submit;
   });
 
-  // The booking came back (an error or a full slot): slide back.
-  const [wasBusy, setWasBusy] = useState(busy);
-  if (wasBusy !== busy) {
-    setWasBusy(busy);
-    if (!busy && done) setDone(false);
-  }
   useEffect(() => {
     if (!done && !busy) x.set(withTiming(0, { duration: 350, easing: Easing.bezier(0.3, 1.3, 0.5, 1) }));
   }, [done, busy, x]);
