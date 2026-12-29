@@ -18,7 +18,6 @@ import Animated, {
 import Svg, { Circle, G, Mask, Path, Rect } from "react-native-svg";
 import { brand, fonts, useTheme } from "../lib/theme";
 import { useSession, nonVegOnScreen } from "../lib/session";
-import { openWeb } from "../lib/web";
 import { useFx } from "./Fx";
 import { Icon } from "./Icon";
 
@@ -333,7 +332,7 @@ export function TopBar() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
           <VegSwitch />
           <ThemeButton />
-          <RoundButton label="CheckInn Club" onPress={() => openWeb("/membership")}>
+          <RoundButton label="CheckInn Club" onPress={() => router.push("/club")}>
             <Icon name="crown" size={20} color={t.dark ? brand.gold300 : brand[600]} />
           </RoundButton>
         </View>

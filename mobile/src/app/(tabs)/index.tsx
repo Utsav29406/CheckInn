@@ -214,7 +214,7 @@ export default function Home() {
               ))}
             </View>
 
-            <Press onPress={() => openWeb("/membership")} style={{ marginHorizontal: 16, marginTop: 28, borderRadius: 20, padding: 20, overflow: "hidden" }}>
+            <Press onPress={() => router.push("/club")} style={{ marginHorizontal: 16, marginTop: 28, borderRadius: 20, padding: 20, overflow: "hidden" }}>
               <GreenGlow />
               <View style={{ position: "absolute", right: 16, top: 16 }}>
                 <Icon name="crown" size={32} color={brand.gold400} />

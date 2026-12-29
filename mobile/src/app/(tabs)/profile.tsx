@@ -70,7 +70,7 @@ export default function Profile() {
           </View>
         </View>
 
-        <Press onPress={() => openWeb("/membership")} style={{ marginTop: 24, flexDirection: "row", alignItems: "center", gap: 16, borderRadius: 16, padding: 20, overflow: "hidden" }}>
+        <Press onPress={() => router.push("/club")} style={{ marginTop: 24, flexDirection: "row", alignItems: "center", gap: 16, borderRadius: 16, padding: 20, overflow: "hidden" }}>
           <GreenGlow radius={16} />
           <Icon name="crown" size={32} color={brand.gold400} />
           <View style={{ flex: 1, minWidth: 0 }}>
@@ -84,7 +84,7 @@ export default function Profile() {
         <View style={{ marginTop: 24, borderRadius: 16, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: t.hair, gap: StyleSheet.hairlineWidth, backgroundColor: t.hair }}>
           {row("calendar", "My bookings", () => router.navigate("/bookings"))}
           {row("gift", "Offers & scratch cards", () => openWeb("/offers"))}
-          {row("crown", "CheckInn Club", () => openWeb("/membership"))}
+          {row("crown", "CheckInn Club", () => router.push("/club"))}
           {row("shield", "Two-step sign-in", () => openWeb("/account/security"))}
           {row("store", "Partner with us", () => openWeb("/partner"))}
         </View>

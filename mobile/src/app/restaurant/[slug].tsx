@@ -9,7 +9,6 @@ import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { SITE, api, fmtTime, img, inr, type RestaurantDetail } from "../../lib/api";
 import { brand, fonts, shadow, useTheme } from "../../lib/theme";
 import { useSession } from "../../lib/session";
-import { openWeb } from "../../lib/web";
 import { TopBar, useTopBarHeight } from "../../components/TopBar";
 import { FoodMark } from "../../components/FoodMark";
 import { Icon, Star, type IconName } from "../../components/Icon";
@@ -160,7 +159,7 @@ export default function RestaurantScreen() {
                   ) : (
                     <>
                       Club members get up to 15% extra.{" "}
-                      <Text onPress={() => openWeb("/membership")} style={{ fontWeight: "600", color: t.green, textDecorationLine: "underline" }}>
+                      <Text onPress={() => router.push("/club")} style={{ fontWeight: "600", color: t.green, textDecorationLine: "underline" }}>
                         Join the club
                       </Text>
                     </>

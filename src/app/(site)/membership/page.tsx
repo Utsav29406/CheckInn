@@ -6,6 +6,7 @@ import { fmtDate, nowInIndia } from "@/lib/time";
 import { upiEnabled } from "@/lib/payments";
 import { Reveal } from "@/components/Reveal";
 import { JoinPlanButton } from "@/components/JoinPlanButton";
+import { CLUB_FAQ as FAQ } from "@/lib/membership";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "CheckInn Club | Membership" };
@@ -14,12 +15,6 @@ const btn = "w-full rounded-xl py-3 font-semibold transition";
 const gold = "bg-gold-400 text-ink hover:bg-gold-300";
 const green = "bg-brand-600 text-white hover:bg-brand-700";
 
-const FAQ = [
-  ["How does the extra discount work?", "Your club discount stacks on top of the restaurant's own CheckInn offer and is applied automatically to every booking you make while signed in."],
-  ["How do I pay?", "By UPI: scan the QR (or open your UPI app on your phone), pay the plan's price, then enter the 12-digit UTR from your payment app. Your membership starts as soon as we confirm the payment, usually within a few hours, and we email you."],
-  ["Can I upgrade my plan?", "Yes — choose a higher tier at any time and pay its price. Your new benefits start once the payment is confirmed, and your one-year term restarts from then."],
-  ["Is there a limit on bookings?", "No. Book as often as you like; the club discount applies to every reservation."],
-];
 
 export default async function MembershipPage() {
   const user = await getCurrentUser();
