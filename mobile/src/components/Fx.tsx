@@ -365,18 +365,18 @@ function ThemeWipe({ x, y, uri, onShown, onEnd }: { x: number; y: number; uri: s
     if (started.current) return;
     started.current = true;
     onShown(); // the theme changes under the picture of the old page
-    // Two frames so the new colours are drawn underneath, then the circle opens straight away and slows at the end
-    // (the website's curve starts slowly, which on the phone felt like the tap hadn't worked).
+    // Two frames so the new colours are drawn underneath, then the circle opens over 0.85s: moving from the start,
+    // gliding through the middle and settling softly at the edges.
     requestAnimationFrame(() =>
       requestAnimationFrame(() =>
-        p.set(withTiming(r, { duration: 520, easing: Easing.bezier(0.25, 0.8, 0.25, 1) }, (d) => d && runOnJS(onEnd)())),
+        p.set(withTiming(r, { duration: 850, easing: Easing.bezier(0.33, 0.1, 0.2, 1) }, (d) => d && runOnJS(onEnd)())),
       ),
     );
   }, [onShown, onEnd, p, r]);
 
   // If the picture never reports that it has loaded, carry on anyway.
   useEffect(() => {
-    const id = setTimeout(start, 200);
+    const id = setTimeout(start, 700);
     return () => clearTimeout(id);
   }, [start]);
 
