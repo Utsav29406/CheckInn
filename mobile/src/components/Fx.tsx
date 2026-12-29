@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Dimensions, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import { Dimensions, PixelRatio, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { captureScreen, releaseCapture } from "react-native-view-shot";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
@@ -70,7 +70,10 @@ export function FxProvider({ children }: { children: ReactNode }) {
       themeWipe: (x, y) => {
         if (wiping.current) return;
         wiping.current = true;
-        captureScreen({ format: "jpg", quality: 0.8 }).then(
+        // A 2x picture instead of the full 3x one: about half the pixels, so it is made and drawn noticeably sooner.
+        const { width, height } = Dimensions.get("window");
+        const scale = Math.min(2, PixelRatio.get());
+        captureScreen({ format: "jpg", quality: 0.7, width: Math.round(width * scale), height: Math.round(height * scale) }).then(
           (uri) => setWipe({ id: ++n.current, x, y, uri }),
           () => {
             wiping.current = false;
@@ -367,17 +370,17 @@ function ThemeWipe({ x, y, uri, onShown, onEnd }: { x: number; y: number; uri: s
     const twoFrames = (then: () => void) => requestAnimationFrame(() => requestAnimationFrame(then));
     // The picture reports it has loaded a moment before it is on the screen; changing the colours then showed the new
     // page for a frame before the picture covered it (the blink). So: two frames for the picture to be drawn, then the
-    // theme changes under it, two frames for the new colours, then the circle opens over 0.85s, moving from the start,
-    // gliding through the middle and settling softly at the edges.
+    // theme changes under it, two frames for the new colours, then the circle opens over 0.65s, quick from the first
+    // frame and settling softly at the edges.
     twoFrames(() => {
       onShown();
-      twoFrames(() => p.set(withTiming(r, { duration: 850, easing: Easing.bezier(0.33, 0.1, 0.2, 1) }, (d) => d && runOnJS(onEnd)())));
+      twoFrames(() => p.set(withTiming(r, { duration: 650, easing: Easing.bezier(0.2, 0.65, 0.25, 1) }, (d) => d && runOnJS(onEnd)())));
     });
   }, [onShown, onEnd, p, r]);
 
   // If the picture never reports that it has loaded, carry on anyway.
   useEffect(() => {
-    const id = setTimeout(start, 700);
+    const id = setTimeout(start, 400);
     return () => clearTimeout(id);
   }, [start]);
 

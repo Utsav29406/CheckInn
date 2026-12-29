@@ -13,6 +13,7 @@ import { Icon } from "../../components/Icon";
 import { CancelButton, directionsTo, feeLabel } from "../../components/BookingBits";
 import { PageSkeleton, Press, Segmented, SignInPrompt } from "../../components/ui";
 import { enter } from "../../components/Page";
+import { syncReminders } from "../../lib/notify";
 
 const tap = () => Haptics.selectionAsync().catch(() => {});
 
@@ -30,7 +31,9 @@ export default function Bookings() {
   const load = useCallback(async () => {
     if (!token) return;
     try {
-      setData(await api<{ upcoming: Booking[]; past: Booking[] }>("/api/app/bookings", { token }));
+      const d = await api<{ upcoming: Booking[]; past: Booking[] }>("/api/app/bookings", { token });
+      setData(d);
+      syncReminders(d.upcoming).catch(() => {});
       setError(null);
     } catch (e) {
       setError((e as Error).message);

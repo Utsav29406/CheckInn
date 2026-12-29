@@ -11,6 +11,7 @@ import { Icon } from "./Icon";
 import { SlideToBook } from "./SlideToBook";
 import { CheckInnPay } from "./CheckInnPay";
 import { Segmented, SlideUp, Spinner } from "./ui";
+import { notifyBooked } from "../lib/notify";
 
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -140,6 +141,7 @@ export function BookingSheet({ open, onClose, d, initialDate, initialSlot }: { o
   // Booked: the invoice prints out of its slot on the booking's page (PrintedInvoice).
   const booked = (code: string) => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    if (token) notifyBooked(token, { code, name: r.name, date, slot, guests }).catch(() => {});
     onClose();
     router.push({ pathname: "/booking/[code]", params: { code, new: "1" } });
   };

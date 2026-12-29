@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import Constants from "expo-constants";
@@ -9,6 +9,7 @@ import { TopBar, useTopBarHeight } from "../../components/TopBar";
 import { Icon, type IconName } from "../../components/Icon";
 import { GreenGlow, Press } from "../../components/ui";
 import { SignInForm } from "../../components/SignInForm";
+import { clearReminders, turnOff, turnOn, useNotifications } from "../../lib/notify";
 
 const PLANS: Record<string, { name: string; extra: number }> = { silver: { name: "Silver", extra: 5 }, gold: { name: "Gold", extra: 10 }, platinum: { name: "Platinum", extra: 15 } };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -20,6 +21,22 @@ export default function Profile() {
   const top = useTopBarHeight();
   const { user, token, signOut } = useSession();
   const [, force] = useState(0);
+  const notifications = useNotifications();
+  const [switching, setSwitching] = useState(false);
+
+  const flipNotifications = async (want: boolean) => {
+    setSwitching(true);
+    try {
+      if (!want) return await turnOff();
+      if ((await turnOn(token)) === "denied")
+        Alert.alert("Notifications are off for Expo Go", "Turn them on in Settings, then try again.", [
+          { text: "Not now", style: "cancel" },
+          { text: "Open Settings", onPress: () => Linking.openSettings() },
+        ]);
+    } finally {
+      setSwitching(false);
+    }
+  };
 
   const plan = user ? PLANS[user.membership_tier] : undefined;
   const today = new Date().toISOString().slice(0, 10);
@@ -88,6 +105,15 @@ export default function Profile() {
           {row("store", "Partner with us", () => router.push("/partner"))}
         </View>
 
+        <View style={{ marginTop: 24, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, borderColor: t.hair, backgroundColor: t.card, paddingHorizontal: 16, paddingVertical: 14 }}>
+          <Icon name="bell" size={20} color={t.green} />
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={{ fontSize: 16, fontWeight: "500", color: t.text }}>Notifications</Text>
+            <Text style={{ marginTop: 2, fontSize: 13, color: t.muted }}>Booking confirmations, and a reminder 2 hours before your table</Text>
+          </View>
+          <Switch value={Boolean(notifications)} disabled={notifications === null || switching} onValueChange={flipNotifications} trackColor={{ true: brand[600] }} />
+        </View>
+
         <Press
           onPress={() =>
             Alert.alert("Sign out?", "You can sign in again any time.", [
@@ -97,6 +123,7 @@ export default function Profile() {
                 style: "destructive",
                 onPress: async () => {
                   await signOut();
+                  await clearReminders();
                   force((n) => n + 1);
                 },
               },

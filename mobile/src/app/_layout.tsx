@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { View } from "react-native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -6,6 +7,7 @@ import { ThemeProvider, useTheme } from "../lib/theme";
 import { SessionProvider, useSession } from "../lib/session";
 import { FxProvider } from "../components/Fx";
 import { Opening } from "../components/Opening";
+import { refreshReminders, useNotificationTaps } from "../lib/notify";
 
 export default function RootLayout() {
   const [loaded, error] = useFonts({ PlayfairDisplay_700Bold, PlayfairDisplay_700Bold_Italic });
@@ -24,7 +26,12 @@ export default function RootLayout() {
 
 function Screens() {
   const t = useTheme();
-  const { ready } = useSession();
+  const { ready, token } = useSession();
+  useNotificationTaps();
+  // Bookings made or cancelled on the website get their reminders set or removed when the app opens.
+  useEffect(() => {
+    if (token) refreshReminders(token).catch(() => {});
+  }, [token]);
   return (
     <View style={{ flex: 1, backgroundColor: t.bg }}>
       <StatusBar style={t.dark ? "light" : "dark"} />
