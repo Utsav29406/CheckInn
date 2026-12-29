@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Dimensions, Linking, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
 import { WebView } from "react-native-webview";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withRepeat, withTiming } from "react-native-reanimated";
@@ -238,6 +238,8 @@ export default function RestaurantScreen() {
         )}
       </ScrollView>
 
+      {/* iPhone's swipe back works from anywhere on the screen, so with the sheet open it would take slide to book. */}
+      <Stack.Screen options={{ gestureEnabled: !sheet }} />
       <BookBar fee={r.booking_fee} onBook={() => setSheet(true)} />
       <TopBar />
       <BookingSheet open={sheet} onClose={() => setSheet(false)} d={d} initialDate={pick.date} initialSlot={pick.slot} />
