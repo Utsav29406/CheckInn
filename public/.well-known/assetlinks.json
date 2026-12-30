@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.checkinn",
+      "sha256_cert_fingerprints": ["F5:EF:A3:7F:17:0B:2E:E2:4A:06:FA:0D:73:52:9F:FA:BD:81:F2:76:A2:7C:73:60:1F:3A:67:79:2B:B2:2A:7D"]
+    }
+  }
+]
