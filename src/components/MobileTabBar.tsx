@@ -19,8 +19,9 @@ type Drag = { id: number; startX: number; grip: number; left: number; w: number;
 /**
  * Phone-only floating bottom navigation. A pill slides to the tapped tab straight away, before the page has loaded.
  * On restaurant pages the bar sinks away and the "Book a table" bar (BookingPanel) rises in its place.
- * Android: a Material bar floating above the bottom edge in frosted white glass, a soft green pill behind the whole tab
- * (icon and name).
+ * Android: a slim Material capsule floating above the bottom edge in frosted white glass, a round green pill behind the
+ * whole tab (icon and name) that stretches as it slides. Scrolling down shrinks the bar a little at a time to icons only,
+ * scrolling up grows it back; it glides there frame by frame and settles fully open or small once the scroll stops.
  * iPhone: a clear liquid-glass capsule (.tab-glass in globals.css) with a clear glass cover behind the chosen tab.
  * The cover can be dragged along the bar with a finger: it lifts out of the bar, follows the finger, stretches with
  * speed, and on release snaps to the nearest tab and opens it. A tap still works as before.
@@ -46,11 +47,11 @@ export function MobileTabBar({ initial }: { initial?: string }) {
   const justDragged = useRef(false);
   const last = useRef(index);
 
-  // iPhone: the droplet stretches along its path, then wobbles to rest (further moves stretch more).
+  // The pill (iPhone: the droplet) stretches along its path, then wobbles to rest (further moves stretch more).
   useEffect(() => {
     const from = last.current;
     last.current = index;
-    if (from < 0 || index < 0 || from === index || document.documentElement.dataset.os !== "ios") return;
+    if (from < 0 || index < 0 || from === index) return;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const stretch = 1 + 0.18 * Math.min(Math.abs(index - from), 2);
     drop.current?.animate(
@@ -58,6 +59,48 @@ export function MobileTabBar({ initial }: { initial?: string }) {
       { duration: 600, easing: "ease-out" },
     );
   }, [index]);
+
+  // Android: the bar follows the scroll. --p on the bar runs from 0 (full) to 1 (small, icons only); globals.css
+  // (.tab-fit) sizes the bar, pill and names from it. Each frame it moves part of the way to where it should be.
+  useEffect(() => {
+    const bar = nav.current;
+    if (!bar || hidden || document.documentElement.dataset.os === "ios") return;
+    const RANGE = 70; // px of scrolling from full to small
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let target = 0;
+    let cur = 0;
+    let last = scrollY;
+    let raf = 0;
+    let timer = 0;
+    const tick = () => {
+      cur = still ? target : cur + (target - cur) * 0.18;
+      if (Math.abs(target - cur) < 0.002) cur = target;
+      bar.style.setProperty("--p", cur.toFixed(3));
+      raf = cur === target ? 0 : requestAnimationFrame(tick);
+    };
+    const go = () => {
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    const onScroll = () => {
+      const y = scrollY;
+      const d = y - last;
+      last = y;
+      target = y < 24 ? 0 : Math.min(1, Math.max(0, target + d / RANGE));
+      go();
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        target = scrollY < 24 ? 0 : target > 0.5 ? 1 : 0;
+        go();
+      }, 140);
+    };
+    addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(raf);
+      clearTimeout(timer);
+      bar.style.removeProperty("--p");
+    };
+  }, [pathname, hidden]);
 
   useEffect(() => {
     if (!pressed) return;
@@ -337,7 +380,7 @@ export function MobileTabBar({ initial }: { initial?: string }) {
           }
         }}
         className={[
-          "pointer-events-auto relative mx-3 mb-[calc(1rem+env(safe-area-inset-bottom))] grid h-18 grid-cols-4 rounded-[28px] frosted-glass tab-glass",
+          "tab-fit pointer-events-auto relative mx-4 mb-[calc(0.875rem+env(safe-area-inset-bottom))] grid h-15 grid-cols-4 rounded-full p-[5px] frosted-glass tab-glass",
           "ios:mx-5 ios:mb-[max(0.5rem,calc(env(safe-area-inset-bottom)-0.75rem))] ios:h-16 ios:touch-none ios:rounded-full ios:p-1",
         ].join(" ")}
       >
@@ -347,7 +390,7 @@ export function MobileTabBar({ initial }: { initial?: string }) {
         <span ref={track} aria-hidden className="pointer-events-none absolute inset-0 ios:inset-1" />
         {/* The sliding pill: one quarter of the bar wide, moved a whole tab at a time. */}
         {index >= 0 && (
-          <span aria-hidden className="pointer-events-none absolute inset-y-0 left-0 w-1/4 ios:inset-y-1 ios:left-1 ios:w-[calc((100%-0.5rem)/4)]">
+          <span aria-hidden className="pointer-events-none absolute inset-y-[5px] left-[5px] w-[calc((100%-10px)/4)] ios:inset-y-1 ios:left-1 ios:w-[calc((100%-0.5rem)/4)]">
             <span
               ref={slide}
               className={`absolute inset-0 transition-transform duration-500 will-change-transform motion-reduce:transition-none ${EASE}`}
@@ -356,7 +399,7 @@ export function MobileTabBar({ initial }: { initial?: string }) {
               <span
                 ref={drop}
                 data-press={pressed || undefined}
-                className="absolute inset-x-1.5 inset-y-2 frosted-pill tab-drop rounded-[20px] ios:inset-0 ios:rounded-full"
+                className="tab-fit-pill absolute inset-x-1 inset-y-0 frosted-pill tab-drop rounded-full ios:inset-0"
               >
                 {/* iPhone: the side of the glass, seen when the lens tilts */}
                 <s />
@@ -380,16 +423,16 @@ export function MobileTabBar({ initial }: { initial?: string }) {
               data-on={active || undefined}
               aria-current={i === current ? "page" : undefined}
               className={[
-                "relative flex flex-col items-center justify-center gap-1 pt-0.5 text-xs transition-colors duration-300 active:scale-95 motion-reduce:transition-none",
+                "relative flex flex-col items-center justify-center gap-px text-[11px] transition-colors duration-300 active:scale-95 motion-reduce:transition-none",
                 "ios:gap-px ios:rounded-full ios:pt-0 ios:text-[10px] ios:font-semibold",
                 active ? "font-bold text-brand-700" : "font-medium text-[#5b625e]",
               ].join(" ")}
             >
-              <span className="grid h-8 w-14 place-items-center ios:h-auto ios:w-auto">
+              <span className="grid h-6 place-items-center ios:h-auto">
                 <Icon className={`h-5.5 w-5.5 transition-[stroke-width] duration-300 ${avatar ? "ios:hidden" : ""}`} strokeWidth={active ? 2.3 : 1.8} />
                 {avatar && <span className="tab-avatar hidden ios:grid">{initial}</span>}
               </span>
-              {label}
+              <span className="tab-fit-label">{label}</span>
             </Link>
           );
         })}

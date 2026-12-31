@@ -433,6 +433,27 @@ html[data-ios-app][data-opening="on"] body { animation: opening-ground 2.35s ste
 /* The soft green pill under the chosen tab. */
 .frosted-pill { background: #dbe9e2; }
 
+/* Android (and any phone that isn't an iPhone) tab bar follows the scroll: MobileTabBar sets --p on it, 0 full, 1 small.
+   Small: lower, narrower, the round pill hugs the icon and the names fade away. iPhone keeps its own sizes. */
+:root:not([data-os="ios"]) .tab-fit {
+  --p: 0;
+  margin-inline: calc(1rem + 1.75rem * var(--p));
+  height: calc(3.75rem - 0.875rem * var(--p));
+  overflow: hidden;
+}
+:root:not([data-os="ios"]) .tab-fit-pill {
+  left: calc(4px + 8px * var(--p));
+  right: calc(4px + 8px * var(--p));
+}
+:root:not([data-os="ios"]) .tab-fit-label {
+  display: block;
+  height: calc(15px - 15px * var(--p));
+  line-height: 15px;
+  overflow: hidden;
+  opacity: calc(1 - var(--p) * 1.6);
+  transform: translateY(calc(4px * var(--p))) scale(calc(1 - 0.2 * var(--p)));
+}
+
 /* ---------- Page change on computers (PageReveal): the next page's name, then the page rises in ---------- */
 .page-reveal {
   position: fixed;
