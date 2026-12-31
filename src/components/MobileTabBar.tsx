@@ -123,9 +123,10 @@ export function MobileTabBar({ initial }: { initial?: string }) {
     const host = refr.current;
     const bar = nav.current;
     if (!host || !bar || hidden || document.documentElement.dataset.os !== "ios") return;
-    const N = 6;
-    const STEP = 1.7;
-    const Z_OUT = 1.05;
+    // Many thin rings, each zoomed only a little more than the next, so the bend is smooth instead of stepped.
+    const N = 9;
+    const STEP = 1.2;
+    const Z_OUT = 1.04;
     let layers: HTMLElement[] = [];
     let raf = 0;
     let rebuild = 0;
@@ -199,7 +200,8 @@ export function MobileTabBar({ initial }: { initial?: string }) {
       for (let k = 0; k < N; k++) {
         const ring = document.createElement("span");
         const e = k * STEP;
-        Object.assign(ring.style, { inset: `${e}px`, padding: `${STEP + 0.5}px`, background: bg });
+        // Each ring a little fainter than the one outside it, so the edge fades into the real page with no inner line.
+        Object.assign(ring.style, { inset: `${e}px`, padding: `${STEP + 0.5}px`, background: bg, opacity: (1 - k / N).toFixed(3) });
         const t = (N - 1 - k) / (N - 1);
         const z = 1 + (Z_OUT - 1) * t * t;
         const cp = document.createElement("span");
@@ -219,10 +221,14 @@ export function MobileTabBar({ initial }: { initial?: string }) {
     const later = (ms: number) => {
       if (!rebuild) rebuild = window.setTimeout(build, ms);
     };
+    let settle = 0;
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(follow);
       // Scrolled well away from where the copies were made: make them again for here, once the scroll slows.
       if (Math.abs(scrollY - builtAt) > reach() * 0.5) later(150);
+      // The scroll stopped: make them again so they match what is under the bar now (cards that slid in on the way).
+      clearTimeout(settle);
+      settle = window.setTimeout(() => later(0), 220);
     };
     later(350);
     addEventListener("scroll", onScroll, { passive: true });
@@ -232,11 +238,22 @@ export function MobileTabBar({ initial }: { initial?: string }) {
     const mo = new MutationObserver(() => later(400));
     const main = document.querySelector("body > main");
     if (main) mo.observe(main, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "src"] });
+    // Cards slide and fade in: the copies were measured mid-way, so make them again once each animation ends.
+    const moved = () => later(300);
+    main?.addEventListener("animationend", moved);
+    main?.addEventListener("transitionend", moved);
+    // Web fonts arriving change the layout of the text: make the copies again once they're in.
+    let live = true;
+    document.fonts?.ready.then(() => live && later(50));
     const theme = new MutationObserver(() => later(50));
     theme.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
     return () => {
       clearTimeout(rebuild);
+      clearTimeout(settle);
+      live = false;
       cancelAnimationFrame(raf);
+      main?.removeEventListener("animationend", moved);
+      main?.removeEventListener("transitionend", moved);
       removeEventListener("scroll", onScroll);
       removeEventListener("resize", onResize);
       mo.disconnect();
