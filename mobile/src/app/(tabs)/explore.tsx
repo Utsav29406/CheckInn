@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActionSheetIOS, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { BlurView } from "expo-blur";
@@ -213,16 +213,17 @@ function FilterSheet({ open, onClose, value, onApply, onClear }: { open: boolean
   const t = useTheme();
   const [d, setD] = useState(value);
   const [was, setWas] = useState(open);
+  const [androidPick, setAndroidPick] = useState<{ title: string; options: string[]; current: string; apply: (v: string) => void } | null>(null);
   if (open !== was) {
     setWas(open);
     if (open) setD(value);
   }
-  const pick = (title: string, options: string[], apply: (v: string) => void) => {
+  const pick = (title: string, options: string[], current: string, apply: (v: string) => void) => {
     const labels = [title === "City" ? "All cities" : "All cuisines", ...options];
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions({ title, options: [...labels, "Cancel"], cancelButtonIndex: labels.length }, (i) => i < labels.length && apply(i === 0 ? "" : options[i - 1]));
     } else {
-      Alert.alert(title, undefined, [...labels.map((l, i) => ({ text: l, onPress: () => apply(i === 0 ? "" : options[i - 1]) })), { text: "Cancel", style: "cancel" as const }]);
+      setAndroidPick({ title, options, current, apply });
     }
   };
   const select = (label: string, v: string, onPress: () => void) => (
@@ -251,6 +252,7 @@ function FilterSheet({ open, onClose, value, onApply, onClear }: { open: boolean
     </View>
   );
   return (
+    <>
     <Sheet
       open={open}
       onClose={onClose}
@@ -269,8 +271,8 @@ function FilterSheet({ open, onClose, value, onApply, onClear }: { open: boolean
         </View>
       }
     >
-      {field("City", select("All cities", d.city, () => pick("City", CITIES, (city) => setD({ ...d, city }))))}
-      {field("Cuisine", select("All cuisines", d.cuisine, () => pick("Cuisine", CUISINES, (cuisine) => setD({ ...d, cuisine }))))}
+      {field("City", select("All cities", d.city, () => pick("City", CITIES, d.city, (city) => setD({ ...d, city }))))}
+      {field("Cuisine", select("All cuisines", d.cuisine, () => pick("Cuisine", CUISINES, d.cuisine, (cuisine) => setD({ ...d, cuisine }))))}
       {field("Food", pills([["", "Any"], ["veg", "Pure veg"], ["nonveg", "Non-veg"]], d.food, (food) => setD({ ...d, food })))}
       {field(
         "Sort by",
@@ -289,5 +291,29 @@ function FilterSheet({ open, onClose, value, onApply, onClear }: { open: boolean
       )}
       {field("Price for two", pills(PRICES, d.price, (price) => setD({ ...d, price })))}
     </Sheet>
+    <Sheet open={androidPick !== null} onClose={() => setAndroidPick(null)} label={androidPick?.title ?? ""}>
+      {androidPick && (
+        <View style={{ paddingTop: 4 }}>
+          {[androidPick.title === "City" ? "All cities" : "All cuisines", ...androidPick.options].map((label, i) => {
+            const val = i === 0 ? "" : androidPick.options[i - 1];
+            const selected = val === androidPick.current;
+            return (
+              <Pressable
+                key={label}
+                onPress={() => {
+                  androidPick.apply(val);
+                  setAndroidPick(null);
+                }}
+                style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 14, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: t.hair }}
+              >
+                <Text style={{ fontSize: 16, fontWeight: selected ? "700" : "500", color: selected ? t.green : t.text }}>{label}</Text>
+                {selected && <Icon name="check" size={18} color={t.green} />}
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+    </Sheet>
+    </>
   );
 }

@@ -27,7 +27,7 @@ export default function RootLayout() {
 function Screens() {
   const t = useTheme();
   const { ready, token } = useSession();
-  useNotificationTaps();
+  useNotificationTaps(ready);
   // Bookings made or cancelled on the website get their reminders set or removed when the app opens.
   useEffect(() => {
     if (token) refreshReminders(token).catch(() => {});

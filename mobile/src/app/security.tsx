@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Linking, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
+import { KeyboardAvoidingView, Linking, Platform, Pressable, ScrollView, Share, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
@@ -103,7 +103,7 @@ export default function SecurityScreen() {
   const on = status?.on ?? false;
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg }}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === "android" ? "padding" : undefined} enabled={Platform.OS === "android"}>
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 40 }} contentInsetAdjustmentBehavior="never" keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <GreenHero top={insets.top} icon="shield-check" eyebrow="Your account" title="Two-step" italic="sign-in" text="Keeps your account safe even if someone gets your password." />
 
@@ -231,7 +231,7 @@ export default function SecurityScreen() {
         )}
       </ScrollView>
       <BackButton top={insets.top} />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

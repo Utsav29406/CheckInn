@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Dimensions, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { BackHandler, Dimensions, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -403,6 +403,18 @@ export function SlideUp({ open, onClose, children, inline }: { open: boolean; on
   const [shown, setShown] = useState(open);
   const [h, setH] = useState(Dimensions.get("window").height);
   const p = useSharedValue(0);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  });
+  useEffect(() => {
+    if (!open || !inline || Platform.OS !== "android") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      onCloseRef.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, [open, inline]);
   if (open && !shown) setShown(true);
   useEffect(() => {
     if (open) p.set(withTiming(1, { duration: 450, easing: Easing.bezier(0.2, 0.8, 0.2, 1) }));

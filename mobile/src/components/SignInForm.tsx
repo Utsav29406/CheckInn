@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View, type TextInputProps } from "react-native";
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type TextInputProps } from "react-native";
 import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withSequence, withTiming } from "react-native-reanimated";
 import { Image } from "expo-image";
 import { router } from "expo-router";
@@ -164,7 +164,7 @@ export function SignInForm({ sheet, top = 0, bottom = 40 }: { sheet?: boolean; t
   let i = 3;
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg }}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === "android" ? "padding" : undefined} enabled={Platform.OS === "android"}>
       <ScrollView
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
@@ -312,7 +312,7 @@ export function SignInForm({ sheet, top = 0, bottom = 40 }: { sheet?: boolean; t
           <Icon name="x" size={18} color="#fff" />
         </Pressable>
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

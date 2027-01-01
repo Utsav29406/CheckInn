@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { router } from "expo-router";
+import { Stack, router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import Animated, { Easing, FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
@@ -261,12 +261,13 @@ export default function ClubScreen() {
         <Icon name="chevron-left" size={20} color="#121614" />
       </Press>
 
+      <Stack.Screen options={{ gestureEnabled: checkout === null }} />
       <CheckInnPay
         open={checkout !== null}
         amount={checkout?.amount ?? 0}
         label={`CheckInn Club ${checkout?.plan ?? ""} · 1 year`}
         success="Welcome to the Club!"
-        pay={(body) => api(`/api/app/club/${checkout!.id}/pay`, { token, method: "POST", body })}
+        pay={(body) => (checkout ? api(`/api/app/club/${checkout.id}/pay`, { token, method: "POST", body }) : Promise.resolve({ paid: false, error: "Payment window closed." }))}
         onDone={paid}
       />
     </View>

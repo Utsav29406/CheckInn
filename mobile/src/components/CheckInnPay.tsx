@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Dimensions, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Dimensions, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withSpring, withTiming } from "react-native-reanimated";
@@ -62,37 +62,60 @@ export function CheckInnPay({
   const [wait, setWait] = useState(UPI_WAIT_S);
   const busy = stage === "processing" || stage === "success";
 
-  // A fresh window each time it opens.
+  // A fresh window each time it opens or closes.
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) {
-      setStage("details");
-      setError(null);
-      setOtp("");
-    }
+    setStage("details");
+    setError(null);
+    setOtp("");
   }
 
-  const finish = async (body: CheckInnPayBody) => {
-    setStage("processing");
-    // A moment of "processing", as a bank would take.
-    const [result] = await Promise.all([
-      pay(body).catch((): Result => ({ paid: false, error: "Couldn't reach CheckInn Pay. Check your connection." })),
-      new Promise((r) => setTimeout(r, 1300)),
-    ]);
-    if (result.paid) {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      setStage("success");
-      setTimeout(() => onDone(true), 1400);
-    } else if (result.invalid) {
-      setError(result.error ?? "Check your details.");
-      setStage("details");
-    } else {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
-      setError(result.error ?? "The payment was declined. No money was taken.");
-      setStage("declined");
+  const openRef = useRef(open);
+  const doneTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    openRef.current = open;
+    if (!open && doneTimer.current) {
+      clearTimeout(doneTimer.current);
+      doneTimer.current = null;
     }
-  };
+  }, [open]);
+  useEffect(() => {
+    return () => {
+      if (doneTimer.current) clearTimeout(doneTimer.current);
+    };
+  }, []);
+
+  const finish = useCallback(
+    async (body: CheckInnPayBody) => {
+      if (!openRef.current) return;
+      setStage("processing");
+      // A moment of "processing", as a bank would take.
+      const [result] = await Promise.all([
+        Promise.resolve()
+          .then(() => pay(body))
+          .catch((): Result => ({ paid: false, error: "Couldn't reach CheckInn Pay. Check your connection." })),
+        new Promise((r) => setTimeout(r, 1300)),
+      ]);
+      if (!openRef.current) return;
+      if (result.paid) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        setStage("success");
+        doneTimer.current = setTimeout(() => {
+          doneTimer.current = null;
+          if (openRef.current) onDone(true);
+        }, 1400);
+      } else if (result.invalid) {
+        setError(result.error ?? "Check your details.");
+        setStage("details");
+      } else {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+        setError(result.error ?? "The payment was declined. No money was taken.");
+        setStage("declined");
+      }
+    },
+    [pay, onDone],
+  );
   const approveBody = (): CheckInnPayBody => ({ method: "upi", upi: upiApp ? { app: upiApp } : { vpa } });
 
   // UPI: the request waits in the payer's app; here it's approved after a few seconds, or straight away with "I've paid".
@@ -101,7 +124,7 @@ export function CheckInnPay({
     autoApprove.current = () => finish(approveBody());
   });
   useEffect(() => {
-    if (stage !== "approve") return;
+    if (!open || stage !== "approve") return;
     let left = UPI_WAIT_S;
     const timer = setInterval(() => {
       left -= 1;
@@ -112,16 +135,16 @@ export function CheckInnPay({
       }
     }, 1000);
     return () => clearInterval(timer);
-  }, [stage]);
+  }, [open, stage]);
   // "Opening" the chosen app, then waiting for the payer to pay there.
   useEffect(() => {
-    if (stage !== "opening") return;
+    if (!open || stage !== "opening") return;
     const timer = setTimeout(() => {
       setWait(UPI_WAIT_S);
       setStage("approve");
     }, 1400);
     return () => clearTimeout(timer);
-  }, [stage]);
+  }, [open, stage]);
 
   const continueCard = () => {
     const problem = cardProblem(card);
@@ -186,6 +209,7 @@ export function CheckInnPay({
 
   return (
     <SlideUp open={open} onClose={() => !busy && onDone(false)} inline>
+      <KeyboardAvoidingView behavior={Platform.OS === "android" ? "padding" : undefined} enabled={Platform.OS === "android"}>
       <View style={{ maxHeight: Dimensions.get("window").height * 0.92, backgroundColor: t.bg, borderTopLeftRadius: 28, borderTopRightRadius: 28, overflow: "hidden" }}>
         {/* Header: who is being paid, how much, for what. */}
         <View style={{ paddingVertical: 16, paddingLeft: 20, paddingRight: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
@@ -369,11 +393,16 @@ export function CheckInnPay({
                 </Text>
               </Text>
               {err}
-              {primary("Verify and pay", () => {
-                if (!/^\d{6}$/.test(otp)) return setError("Enter the 6-digit OTP.");
-                setError(null);
-                finish({ method: "card", card: { number: card.number, expiry: card.expiry, cvv: card.cvv, otp } });
-              })}
+              <Pressable
+                onPress={() => {
+                  if (!/^\d{6}$/.test(otp)) return setError("Enter the 6-digit OTP.");
+                  setError(null);
+                  finish({ method: "card", card: { number: card.number, expiry: card.expiry, cvv: card.cvv, otp } });
+                }}
+                style={({ pressed }) => ({ borderRadius: 12, backgroundColor: pressed ? brand[700] : brand[600], paddingVertical: 13, paddingHorizontal: 20, alignItems: "center" })}
+              >
+                <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }}>Verify and pay</Text>
+              </Pressable>
               <Pressable onPress={() => setStage("details")} style={{ alignItems: "center", paddingVertical: 6 }}>
                 <Text style={{ fontSize: 14, color: t.muted }}>Back</Text>
               </Pressable>
@@ -394,7 +423,12 @@ export function CheckInnPay({
                 )}
               </Text>
               <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", justifyContent: "center", gap: 12 }}>
-                {primary(upiApp ? "I've paid" : "I've approved", () => finish(approveBody()))}
+                <Pressable
+                  onPress={() => finish(approveBody())}
+                  style={({ pressed }) => ({ borderRadius: 12, backgroundColor: pressed ? brand[700] : brand[600], paddingVertical: 13, paddingHorizontal: 20, alignItems: "center" })}
+                >
+                  <Text style={{ color: "#fff", fontWeight: "600", fontSize: 15 }}>{upiApp ? "I've paid" : "I've approved"}</Text>
+                </Pressable>
                 {secondary(upiApp ? "Choose another app" : "Change UPI ID", () => setStage("details"))}
               </View>
               {upiApp && (
@@ -446,6 +480,7 @@ export function CheckInnPay({
           )}
         </ScrollView>
       </View>
+      </KeyboardAvoidingView>
     </SlideUp>
   );
 }

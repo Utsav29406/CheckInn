@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Appearance, useColorScheme } from "react-native";
+import { Appearance, Platform, useColorScheme } from "react-native";
 import * as SecureStore from "expo-secure-store";
 
 /** CheckInn's colours, the same as the website's. */
@@ -116,7 +116,7 @@ export function useThemeToggle() {
 export const fonts = {
   display: "PlayfairDisplay_700Bold",
   displayItalic: "PlayfairDisplay_700Bold_Italic",
-  mono: "Menlo",
+  mono: Platform.select({ ios: "Menlo", android: "monospace", default: "monospace" }),
 };
 
 /** Shadows that match the website's (CSS box-shadow). */

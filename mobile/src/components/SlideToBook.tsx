@@ -14,24 +14,35 @@ import { Spinner } from "./ui";
 export function SlideToBook({ label, disabled, busy, onSubmit }: { label: string; disabled: boolean; busy: boolean; onSubmit: () => Promise<boolean | void> | void }) {
   const [w, setW] = useState(0);
   const [done, setDone] = useState(false);
+  const inFlight = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const x = useSharedValue(0);
   const max = Math.max(0, w - 46 - 10);
   const st = useRef({ max, locked: false, onSubmit });
   useEffect(() => {
     st.current = { max, locked: disabled || busy || done, onSubmit };
   });
+  useEffect(() => {
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, []);
 
   const snap = (to: number) => (x.set(withTiming(to, { duration: 350, easing: Easing.bezier(0.3, 1.3, 0.5, 1) })));
   const submit = () => {
+    if (inFlight.current || st.current.locked) return;
+    inFlight.current = true;
     snap(st.current.max);
     setDone(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
     // Let the tick show for a moment before moving on.
-    setTimeout(async () => {
+    timer.current = setTimeout(async () => {
+      timer.current = null;
       let finished: boolean | void = false;
       try {
         finished = await st.current.onSubmit();
       } finally {
+        inFlight.current = false;
         if (finished !== true) setDone(false);
       }
     }, 180);
@@ -56,6 +67,7 @@ export function SlideToBook({ label, disabled, busy, onSubmit }: { label: string
         x.set(Math.max(0, Math.min(st.current.max, g.dx)));
       },
       onPanResponderRelease: (_, g) => {
+        if (st.current.locked) return;
         // A plain tap books too.
         if (Math.abs(g.dx) < 6 || g.dx > st.current.max * 0.75) submitRef.current();
         else x.set(withTiming(0, { duration: 350, easing: Easing.bezier(0.3, 1.3, 0.5, 1) }));

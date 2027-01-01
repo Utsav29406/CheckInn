@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Dimensions, PanResponder, Pressable, StyleSheet, Text, View } from "react-native";
+import { BackHandler, Dimensions, PanResponder, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import * as Haptics from "expo-haptics";
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming } from "react-native-reanimated";
@@ -146,6 +146,18 @@ export function PrintedInvoice({ b, onDone }: { b: Booking; onDone: () => void }
     setStage("closing");
     bg.set(withTiming(0, { duration: 420, easing: Easing.in(Easing.quad) }, (d) => d && runOnJS(onDone)()));
   };
+  const closeRef = useRef(close);
+  useEffect(() => {
+    closeRef.current = close;
+  });
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      closeRef.current();
+      return true;
+    });
+    return () => sub.remove();
+  }, []);
 
   // Drag the paper sideways (or down) to tear it.
   // The refs are read only inside the gesture callbacks, never while rendering.

@@ -58,7 +58,10 @@ export async function turnOn(token: string | null): Promise<"on" | "denied"> {
   return "on";
 }
 
+let syncGen = 0;
+
 export async function turnOff() {
+  syncGen++;
   await SecureStore.setItemAsync(KEY, "off").catch(() => {});
   set(false);
   await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
@@ -70,9 +73,12 @@ const startsAt = (b: Pick<Booking, "date" | "slot">) => new Date(`${b.date}T${b.
 /** Sets the reminders to exactly the upcoming tables (cancelled ones and ones too soon are left out). */
 export async function syncReminders(upcoming: Booking[]) {
   if (!(await isOn())) return;
+  const gen = ++syncGen;
   await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+  if (gen !== syncGen || !(await isOn())) return;
   const now = Date.now();
   for (const b of upcoming) {
+    if (gen !== syncGen || !(await isOn())) return;
     if (b.status === "cancelled") continue;
     const at = startsAt(b) - BEFORE;
     if (!(at > now + 60_000)) continue;
@@ -108,17 +114,21 @@ export async function notifyBooked(token: string, b: { code: string; name: strin
 }
 
 /** Forget everything on sign-out: the reminders belong to the account. */
-export const clearReminders = () => Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+export const clearReminders = () => {
+  syncGen++;
+  return Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+};
 
 /** Tapping a notification opens that booking, also when it started the app. */
-export function useNotificationTaps() {
+export function useNotificationTaps(ready: boolean) {
   const last = Notifications.useLastNotificationResponse();
   useEffect(() => {
+    if (!ready) return;
     const url = last?.notification.request.content.data?.url;
     if (typeof url === "string" && url.startsWith("/booking/")) {
       router.push(url as `/booking/${string}`);
       // Handled once: the next time the app opens it doesn't jump to this booking again.
       Notifications.clearLastNotificationResponse();
     }
-  }, [last]);
+  }, [ready, last]);
 }

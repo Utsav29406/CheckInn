@@ -110,13 +110,16 @@ export function BookingSheet({ open, onClose, d, initialDate, initialSlot }: { o
     return () => clearTimeout(id);
   }, [open, coupon?.code, fx]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const bookingRef = useRef(false);
   const book = async () => {
+    if (bookingRef.current) return false;
     setError(null);
     // Signed out: sign in first; their details then fill in and they slide again.
     if (!token) {
       await signIn().catch(() => false);
       return false;
     }
+    bookingRef.current = true;
     setBusy(true);
     try {
       const res = await api<{ code: string; pay?: { amount: number; holdMinutes: number } }>("/api/app/bookings", {
@@ -134,6 +137,7 @@ export function BookingSheet({ open, onClose, d, initialDate, initialSlot }: { o
       setError((e as Error).message);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
     } finally {
+      bookingRef.current = false;
       setBusy(false);
     }
   };
@@ -393,7 +397,7 @@ export function BookingSheet({ open, onClose, d, initialDate, initialSlot }: { o
       amount={payment?.amount ?? toPay}
       label={`Table at ${r.name} · ${guestLabel}`}
       success="your table is booked"
-      pay={(body) => api(`/api/app/bookings/${payment!.code}/pay`, { token, method: "POST", body })}
+      pay={(body) => (payment ? api(`/api/app/bookings/${payment.code}/pay`, { token, method: "POST", body }) : Promise.resolve({ paid: false, error: "Payment window closed." }))}
       onDone={paid}
     />
     </>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Linking, Platform, RefreshControl, ScrollView, Share, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useFocusEffect } from "expo-router";
@@ -27,15 +27,27 @@ export default function Bookings() {
   const [data, setData] = useState<{ upcoming: Booking[]; past: Booking[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [lastToken, setLastToken] = useState(token);
+  if (token !== lastToken) {
+    setLastToken(token);
+    setData(null);
+    setError(null);
+  }
+  const tokenRef = useRef(token);
+  useEffect(() => {
+    tokenRef.current = token;
+  }, [token]);
 
   const load = useCallback(async () => {
     if (!token) return;
     try {
       const d = await api<{ upcoming: Booking[]; past: Booking[] }>("/api/app/bookings", { token });
+      if (tokenRef.current !== token) return;
       setData(d);
       syncReminders(d.upcoming).catch(() => {});
       setError(null);
     } catch (e) {
+      if (tokenRef.current !== token) return;
       setError((e as Error).message);
     }
   }, [token]);

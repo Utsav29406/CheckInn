@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActionSheetIOS, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, useFocusEffect } from "expo-router";
 import { Image } from "expo-image";
@@ -10,7 +10,7 @@ import { nonVegOnScreen, useSession } from "../../lib/session";
 import { TopBar, useTopBarHeight } from "../../components/TopBar";
 import { FoodMark } from "../../components/FoodMark";
 import { Icon, Star } from "../../components/Icon";
-import { Bone, GreenGlow, OpenSlotLinks, Press, SectionHead, VegNote, vegBack, vegFold } from "../../components/ui";
+import { Bone, GreenGlow, OpenSlotLinks, Press, SectionHead, Sheet, VegNote, vegBack, vegFold } from "../../components/ui";
 
 const CITIES = ["Ahmedabad", "Mumbai", "Delhi", "Bengaluru", "Pune", "Surat"];
 const move = LinearTransition.duration(400);
@@ -24,6 +24,7 @@ export default function Home() {
   const [data, setData] = useState<HomeData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState("");
+  const [citySheet, setCitySheet] = useState(false);
   // On for a moment after Veg mode is turned off, so the non-veg places coming back slide in.
   const [back, setBack] = useState(false);
   const [prevVeg, setPrevVeg] = useState(veg);
@@ -67,7 +68,7 @@ export default function Home() {
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions({ title: "Dining in", options: [...CITIES, "Cancel"], cancelButtonIndex: CITIES.length }, (i) => i < CITIES.length && setCity(CITIES[i]));
     } else {
-      Alert.alert("Dining in", undefined, [...CITIES.map((c) => ({ text: c, onPress: () => setCity(c) })), { text: "Cancel", style: "cancel" as const }]);
+      setCitySheet(true);
     }
   };
 
@@ -251,6 +252,23 @@ export default function Home() {
         )}
       </ScrollView>
       <TopBar />
+      <Sheet open={citySheet} onClose={() => setCitySheet(false)} label="Dining in">
+        <View style={{ paddingTop: 4 }}>
+          {CITIES.map((c, i) => (
+            <Pressable
+              key={c}
+              onPress={() => {
+                setCity(c);
+                setCitySheet(false);
+              }}
+              style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 14, borderTopWidth: i ? StyleSheet.hairlineWidth : 0, borderTopColor: t.hair }}
+            >
+              <Text style={{ fontSize: 16, fontWeight: c === city ? "700" : "500", color: c === city ? t.green : t.text }}>{c}</Text>
+              {c === city && <Icon name="check" size={18} color={t.green} />}
+            </Pressable>
+          ))}
+        </View>
+      </Sheet>
     </View>
   );
 }

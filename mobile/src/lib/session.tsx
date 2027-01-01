@@ -5,6 +5,7 @@ import * as Linking from "expo-linking";
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import { SITE, api, ApiError, type User } from "./api";
+import { clearReminders } from "./notify";
 import { useFx } from "../components/Fx";
 
 /** How many non-veg places the screen in front shows, for the Veg mode message ("3 non-veg places hidden"). */
@@ -49,19 +50,24 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [veg, setVegState] = useState(false);
 
   const fx = useFx();
+  const loadGen = useRef(0);
   const loadUser = useCallback(async (t: string | null): Promise<User | null> => {
+    const gen = ++loadGen.current;
     if (!t) {
       setUser(null);
       return null;
     }
     try {
       const u = (await api<{ user: User }>("/api/app/me", { token: t })).user;
+      if (gen !== loadGen.current) return null;
       setUser(u);
       return u;
     } catch (e) {
+      if (gen !== loadGen.current) return null;
       // Signed out on the site (or the token ran out): forget it. Offline: keep it and try again later.
       if (e instanceof ApiError && e.status === 401) {
         await SecureStore.deleteItemAsync(TOKEN);
+        clearReminders();
         setToken(null);
         setUser(null);
       }
@@ -116,10 +122,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const finishSignIn = useCallback(
     async (t: string, close = true) => {
-      await SecureStore.setItemAsync(TOKEN, t);
-      setToken(t);
       const u = await loadUser(t);
       if (!u) return false;
+      await SecureStore.setItemAsync(TOKEN, t);
+      setToken(t);
       if (close && router.canGoBack()) router.back();
       // The welcome card, as on the website after signing in.
       fx.welcome(u.name);
@@ -132,6 +138,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const endSignIn = useCallback(() => settle(false), []);
 
   const signOut = useCallback(async () => {
+    loadGen.current++;
     await SecureStore.deleteItemAsync(TOKEN);
     setToken(null);
     setUser(null);

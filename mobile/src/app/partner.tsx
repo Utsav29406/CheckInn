@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router } from "expo-router";
 import { Image } from "expo-image";
@@ -97,7 +97,16 @@ export default function PartnerScreen() {
       setError("That photo is too big. Please choose one under 1.5 MB.");
       return;
     }
-    const type = a.mimeType === "image/png" || a.mimeType === "image/webp" ? a.mimeType : "image/jpeg";
+    // Detect the actual image format from the base64 header (iOS re-encodes edited/compressed picks as JPEG while keeping the original mimeType).
+    const type = a.base64.startsWith("iVBOR")
+      ? "image/png"
+      : a.base64.startsWith("UklGR")
+        ? "image/webp"
+        : a.base64.startsWith("/9j/")
+          ? "image/jpeg"
+          : a.mimeType === "image/png" || a.mimeType === "image/webp"
+            ? a.mimeType
+            : "image/jpeg";
     setPhoto({ uri: a.uri, data: `data:${type};base64,${a.base64}` });
   };
 
@@ -137,7 +146,7 @@ export default function PartnerScreen() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg }}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === "android" ? "padding" : undefined} enabled={Platform.OS === "android"}>
       <ScrollView
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
         contentInsetAdjustmentBehavior="never"
@@ -282,7 +291,7 @@ export default function PartnerScreen() {
         </View>
       </ScrollView>
       <BackButton top={insets.top} />
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 
