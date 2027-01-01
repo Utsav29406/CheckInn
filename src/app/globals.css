@@ -543,21 +543,6 @@ html[data-ios-app][data-opening="on"] body { animation: opening-ground 2.35s ste
   /* 3D: while dragged MobileTabBar leans it (transform) towards the way it moves; its edge rings sit behind it in depth. */
   transform-style: preserve-3d;
 }
-/* The bending rim: thin rings round the edge of the bar, each holding a copy of the page, zoomed more towards the
-   outside (MobileTabBar builds them). Each ring is only a band (the mask cuts its middle out), so the middle of the bar
-   shows the real page. Filtered like the bar's own glass. */
-.tab-refr { display: none; }
-[data-os="ios"] .tab-refr { display: block; position: absolute; inset: 0; z-index: 0; border-radius: inherit; overflow: hidden; pointer-events: none; filter: saturate(1.25) brightness(1.06); }
-html.dark[data-os="ios"] .tab-refr { filter: saturate(1.35) brightness(1.12); }
-.tab-refr > span {
-  position: absolute;
-  border-radius: 999px;
-  overflow: hidden;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-}
-.tab-refr > span > span { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .tab-refr > span > span > div { position: absolute; left: 0; top: 0; }
 /* The copies show the page as it is now: entrance animations (cards dealing in, steam) jump to their end instead
    of playing again in the rim every time the copies are made. */
