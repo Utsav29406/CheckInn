@@ -21,7 +21,7 @@ export function BackupCodes({ codes, done, doneLabel = "I've saved them" }: { co
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button
           type="button"
-          onClick={() => navigator.clipboard?.writeText(text).then(() => setCopied(true))}
+          onClick={() => navigator.clipboard?.writeText(text).then(() => setCopied(true)).catch(() => {})}
           className="flex items-center justify-center gap-2 rounded-xl border border-black/10 bg-white py-2.5 text-sm font-semibold"
         >
           {copied ? <Check className="h-4 w-4 text-brand-600" /> : <Copy className="h-4 w-4" />} {copied ? "Copied" : "Copy"}

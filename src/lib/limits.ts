@@ -14,7 +14,11 @@ export async function requestSummary() {
   const ua = h.get("user-agent") ?? "";
   const browser = /SamsungBrowser/.test(ua) ? "Samsung Internet" : /Edg\//.test(ua) ? "Edge" : /Firefox|FxiOS/.test(ua) ? "Firefox" : /Chrome|CriOS/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "A browser";
   const os = /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "an unknown device";
-  const city = decodeURIComponent(h.get("x-vercel-ip-city") ?? "");
+  const rawCity = h.get("x-vercel-ip-city") ?? "";
+  let city = rawCity;
+  try {
+    city = decodeURIComponent(rawCity);
+  } catch {}
   const country = h.get("x-vercel-ip-country") ?? "";
   const place = [city, country].filter(Boolean).join(", ");
   return { device: `${browser} on ${os}`, place: place || "Unknown location", ip: await clientIp() };

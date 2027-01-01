@@ -137,7 +137,9 @@ export function ThemeButton({ className = "" }: { className?: string }) {
     // Follow the phone's own setting while this browser has never picked one.
     const mq = matchMedia("(prefers-color-scheme: dark)");
     const follow = () => {
-      if (localStorage.getItem(THEME_KEY)) return;
+      try {
+        if (localStorage.getItem(THEME_KEY)) return;
+      } catch {}
       document.documentElement.classList.toggle("dark", mq.matches);
       setDark(mq.matches);
       syncBar(mq.matches);

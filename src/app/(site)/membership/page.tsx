@@ -19,9 +19,9 @@ const green = "bg-brand-600 text-white hover:bg-brand-700";
 export default async function MembershipPage() {
   const user = await getCurrentUser();
   // An expired plan counts as no plan: it can be joined again.
-  const active = Boolean(user && user.membership_tier !== "none" && user.membership_expires && user.membership_expires >= nowInIndia().date);
+  const currentIdx = user ? PLANS.findIndex((p) => p.tier === user.membership_tier) : -1;
+  const active = Boolean(user && currentIdx >= 0 && user.membership_expires && user.membership_expires >= nowInIndia().date);
   const current = active ? user!.membership_tier : "none";
-  const currentIdx = PLANS.findIndex((p) => p.tier === current);
   const [waiting] = user
     ? await query<{ tier: string; amount: number; utr: string }>("SELECT tier, amount, utr FROM membership_payments WHERE user_id = $1 AND status = 'review' ORDER BY id DESC LIMIT 1", [user.id])
     : [];

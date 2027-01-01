@@ -93,10 +93,15 @@ export async function install() {
     );
     return;
   }
-  await prompt.prompt();
-  const { outcome } = await prompt.userChoice;
-  // A prompt can be used once; the browser offers a fresh one if it may.
-  set({ prompt: null, ...(outcome === "accepted" ? { standalone: true } : {}) });
+  try {
+    await prompt.prompt();
+    const { outcome } = await prompt.userChoice;
+    // A prompt can be used once; the browser offers a fresh one if it may.
+    set({ prompt: null, ...(outcome === "accepted" ? { standalone: true } : {}) });
+  } catch {
+    set({ prompt: null });
+    note("Couldn't open the install prompt. Try again from your browser menu.");
+  }
 }
 
 export const useInstall = () => useSyncExternalStore(subscribe, () => state, () => SERVER);

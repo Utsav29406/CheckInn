@@ -125,8 +125,11 @@ export function ScratchCard({
       const hint = festive ? "SCRATCH FOR YOUR SHAGUN" : "SCRATCH TO REVEAL YOUR REWARD";
       ctx.fillText(hint.split("").join(" "), width / 2, height / 2 + 24);
     };
+    let live = true;
     paint();
-    document.fonts?.ready.then(paint);
+    document.fonts?.ready.then(() => {
+      if (live) paint();
+    });
     const ro = new ResizeObserver(paint);
     ro.observe(wrap);
 
@@ -147,6 +150,7 @@ export function ScratchCard({
       ctx.stroke();
     };
     const cleared = () => {
+      if (canvas.width === 0 || canvas.height === 0) return 0;
       const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
       let clear = 0;
       let total = 0;
@@ -154,7 +158,7 @@ export function ScratchCard({
         total++;
         if (data[i] === 0) clear++;
       }
-      return clear / total;
+      return total ? clear / total : 0;
     };
     const down = (e: PointerEvent) => {
       e.preventDefault();
@@ -180,6 +184,7 @@ export function ScratchCard({
     canvas.addEventListener("pointerup", up);
     canvas.addEventListener("pointercancel", up);
     return () => {
+      live = false;
       ro.disconnect();
       canvas.removeEventListener("pointerdown", down);
       canvas.removeEventListener("pointermove", move);
@@ -191,7 +196,7 @@ export function ScratchCard({
   return (
     <div className="w-full">
       <div ref={wrapRef} className="relative aspect-[16/10] w-full overflow-hidden rounded-2xl shadow-lg ring-1 ring-black/5">
-        <Prize reveal={reveal} error={error} used={used} festive={festive} />
+        <Prize reveal={reveal} error={error} used={used} festive={festive} onRetry={start} />
         {foil !== "gone" && (
           <canvas
             ref={canvasRef}
@@ -209,8 +214,16 @@ export function ScratchCard({
   );
 }
 
-function Prize({ reveal, error, used, festive }: { reveal: ScratchReveal | null; error?: string; used: boolean; festive: boolean }) {
-  if (error) return <div className="grid h-full place-items-center bg-sand p-6 text-center text-sm text-muted">{error}</div>;
+function Prize({ reveal, error, used, festive, onRetry }: { reveal: ScratchReveal | null; error?: string; used: boolean; festive: boolean; onRetry: () => void }) {
+  if (error)
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 bg-sand p-6 text-center text-sm text-muted">
+        <p>{error}</p>
+        <button type="button" onClick={onRetry} className="rounded-full bg-brand-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-brand-700">
+          Try again
+        </button>
+      </div>
+    );
   if (!reveal) {
     return (
       <div className="grid h-full place-items-center bg-sand">

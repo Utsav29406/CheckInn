@@ -91,9 +91,22 @@ export function PrintedInvoice(p: Props) {
     return () => removeEventListener("resize", fit);
   }, []);
 
+  const stageRef = useRef<Stage>(stage);
+  const closeTimer = useRef<number | null>(null);
+  stageRef.current = stage;
+
   // Animations turned off on this device: skip straight to the booking page.
   useEffect(() => {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) setStage("closed");
+  }, []);
+
+  // Close timers and audio context on unmount.
+  useEffect(() => {
+    return () => {
+      if (closeTimer.current !== null) clearTimeout(closeTimer.current);
+      audio.current?.close().catch(() => {});
+      audio.current = null;
+    };
   }, []);
 
   // Keep the page behind still while the invoice is up.
@@ -109,6 +122,7 @@ export function PrintedInvoice(p: Props) {
 
   // Print: the paper feeds down in 16 steps (a pause every 4), bottom first, and the button fills with it.
   useEffect(() => {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let off = false;
     const timers: number[] = [];
     try {
@@ -120,14 +134,14 @@ export function PrintedInvoice(p: Props) {
     for (let i = 1; i <= 16; i++) {
       timers.push(
         window.setTimeout(() => {
-          if (off) return;
+          if (off || stageRef.current !== "print") return;
           setProgress(i / 16);
           sound(0.05, 2600, 2, 0.18);
         }, t),
       );
       t += i % 4 === 0 ? 260 : 150;
     }
-    timers.push(window.setTimeout(() => !off && setStage("tear"), t + 450));
+    timers.push(window.setTimeout(() => !off && stageRef.current === "print" && setStage("tear"), t + 450));
     return () => {
       off = true;
       timers.forEach(clearTimeout);
@@ -154,7 +168,7 @@ export function PrintedInvoice(p: Props) {
   const close = () => {
     if (stage === "closing" || stage === "closed") return;
     setStage("closing");
-    window.setTimeout(() => {
+    closeTimer.current = window.setTimeout(() => {
       setStage("closed");
       // Drop ?new=1, so a refresh shows the booking without printing it again (and picks up a scratched card).
       const q = new URLSearchParams(params.toString());

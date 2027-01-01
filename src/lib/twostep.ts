@@ -269,11 +269,13 @@ export async function sendEmailCode(kind: Kind, id: number): Promise<{ codeId: n
   await query("UPDATE login_codes SET code_hash = $2 WHERE id = $1", [row.id, hmac(`email:${row.id}:${code}`)]);
   const who = await accountContact(kind, id);
   let sent = false;
-  try {
-    await sendLoginCode({ to: who.email, name: who.name, code, admin: kind === "admin", minutes: CODE_LIMITS.minutes, ...(await requestSummary()) });
-    sent = true;
-  } catch (e) {
-    console.error("Sign-in code email failed:", e);
+  if (who) {
+    try {
+      await sendLoginCode({ to: who.email, name: who.name, code, admin: kind === "admin", minutes: CODE_LIMITS.minutes, ...(await requestSummary()) });
+      sent = true;
+    } catch (e) {
+      console.error("Sign-in code email failed:", e);
+    }
   }
   return { codeId: Number(row.id), sent };
 }

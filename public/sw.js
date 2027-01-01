@@ -23,8 +23,13 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.mode !== "navigate") return;
-  event.respondWith(fetch(event.request).catch(() => caches.match(OFFLINE)));
+  if (event.request.mode !== "navigate" || event.request.method !== "GET") return;
+  event.respondWith(
+    fetch(event.request).catch(async () => {
+      const offline = await caches.match(OFFLINE);
+      return offline || new Response("You're offline", { status: 503, headers: { "Content-Type": "text/plain" } });
+    }),
+  );
 });
 
 self.addEventListener("push", (event) => {
@@ -47,7 +52,11 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin).href;
+  let url = self.location.origin + "/";
+  try {
+    const parsed = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin);
+    if (parsed.origin === self.location.origin) url = parsed.href;
+  } catch {}
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       const open = list.find((c) => new URL(c.url).origin === self.location.origin);

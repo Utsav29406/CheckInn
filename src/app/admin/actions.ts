@@ -378,6 +378,7 @@ export async function sendTestEmail(_: FormState, fd: FormData): Promise<FormSta
   if (!isEmail(to)) return { error: "Please enter a valid email address." };
   if (!emailEnabled()) return { error: "Emails are off: set GMAIL_USER and GMAIL_APP_PASSWORD." };
   const [r] = await query<{ name: string; area: string; city: string; address: string }>("SELECT name, area, city, address FROM restaurants ORDER BY is_featured DESC, rating DESC LIMIT 1");
+  if (!r) return { error: "Add a restaurant before sending a test email." };
   try {
     await sendTestConfirmation(to, { restaurant_name: r.name, restaurant_area: r.area, restaurant_city: r.city, restaurant_address: r.address });
   } catch (e) {

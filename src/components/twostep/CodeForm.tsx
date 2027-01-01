@@ -186,19 +186,24 @@ export function CodeForm({
             disabled={wait > 0 || resending}
             onClick={async () => {
               setResending(true);
-              const r = await resend();
-              setResending(false);
-              setResent(r);
-              setValue("");
-              if (!r?.error) {
-                setWait(60);
-                setTotal(60);
-              } else {
-                const m = r.error.match(/wait (\d+) seconds/);
-                if (m) {
-                  setWait(Number(m[1]));
-                  setTotal(Math.max(60, Number(m[1])));
+              try {
+                const r = await resend();
+                setResent(r);
+                setValue("");
+                if (!r?.error) {
+                  setWait(60);
+                  setTotal(60);
+                } else {
+                  const m = r.error.match(/wait (\d+) seconds/);
+                  if (m) {
+                    setWait(Number(m[1]));
+                    setTotal(Math.max(60, Number(m[1])));
+                  }
                 }
+              } catch {
+                setResent({ error: "Couldn't send a new code. Check your connection and try again." });
+              } finally {
+                setResending(false);
               }
             }}
             className="font-semibold text-brand-600 disabled:text-muted"

@@ -36,6 +36,9 @@ export async function POST(req: Request) {
   } catch {
     return json({ error: "Something went wrong. Please try again." }, 400);
   }
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return json({ error: "Something went wrong. Please try again." }, 400);
+  }
   const s = (k: string) => (typeof body[k] === "string" ? (body[k] as string).trim() : "");
   const placed = await placeBooking(
     {

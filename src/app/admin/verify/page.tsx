@@ -14,6 +14,7 @@ export default async function AdminVerifyPage() {
   const p = await getPending("admin");
   if (!p) redirect("/admin/login");
   const who = await accountContact("admin", p.id);
+  if (!who) redirect("/admin/login");
   const setup = p.stage === "setup" ? await adminSetupQr() : null;
 
   const cancel = (

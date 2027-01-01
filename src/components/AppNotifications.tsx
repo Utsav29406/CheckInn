@@ -154,7 +154,11 @@ export function AppNotifications() {
   useEffect(() => {
     if (pathname === "/") {
       const c = new URLSearchParams(location.search).get("city");
-      if (c) localStorage.setItem(CITY, c);
+      if (c) {
+        try {
+          localStorage.setItem(CITY, c);
+        } catch {}
+      }
     }
     const justBooked = location.search.includes("new=1");
     const wait = lastCheck.current === 0 ? 2500 : justBooked ? 4500 : Math.max(1500, 15000 - (Date.now() - lastCheck.current));

@@ -116,6 +116,7 @@ async function resend(kind: Kind): Promise<CodeState> {
   await updatePending({ ...p, codeId: r.codeId, sendFailed: !r.sent });
   if (!r.sent) return { error: "We couldn't send the email just now. Please try again in a minute." };
   const who = await accountContact(kind, p.id);
+  if (!who) return EXPIRED;
   return { success: `New code sent to ${maskEmail(who.email)}. It works for ${CODE_LIMITS.minutes} minutes.` };
 }
 export async function resendUserCode() {
@@ -154,6 +155,7 @@ export async function startUserSetup(): Promise<SetupState> {
 
 export async function confirmUserSetup(_: CodeState, fd: FormData): Promise<CodeState> {
   const user = await me();
+  if (await hasAuthenticator("user", user.id)) return { error: "The authenticator app is already on." };
   const s = await setupSecret("user");
   if (!s) return { error: "This setup timed out. Please start again.", expired: true };
   const step = matchTotp(s, code(fd).replace(/\s/g, ""));
@@ -192,5 +194,6 @@ export async function adminSetupQr() {
   const s = await setupSecret("admin");
   if (!p || p.stage !== "setup" || !s) return null;
   const who = await accountContact("admin", p.id);
+  if (!who) return null;
   return { qr: await qrFor(s, who.email, true), key: groupedKey(s) };
 }

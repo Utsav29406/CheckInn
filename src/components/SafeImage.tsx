@@ -6,11 +6,12 @@ import { useEffect, useRef, useState } from "react";
 export function SafeImage({ src, alt, className = "" }: { src: string; alt: string; className?: string }) {
   const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLImageElement>(null);
-  // A photo can fail before React is listening (it starts loading with the server HTML): catch that on mount.
+  // A photo can fail before React is listening (it starts loading with the server HTML): catch that on mount or src change.
   useEffect(() => {
+    setFailed(false);
     const img = ref.current;
     if (img?.complete && img.naturalWidth === 0) setFailed(true);
-  }, []);
+  }, [src]);
   if (failed) {
     return (
       <div

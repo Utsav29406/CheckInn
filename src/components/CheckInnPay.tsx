@@ -73,6 +73,13 @@ export function CheckInnPay({
     setUpiMode(phone ? "app" : "qr");
   }, []);
 
+  const doneTimer = useRef<number | null>(null);
+  useEffect(() => {
+    return () => {
+      if (doneTimer.current !== null) clearTimeout(doneTimer.current);
+    };
+  }, []);
+
   async function finish(body: CheckInnPayBody) {
     setStage("processing");
     // A moment of "processing", as a bank would take.
@@ -82,7 +89,7 @@ export function CheckInnPay({
     ]);
     if (result.paid) {
       setStage("success");
-      setTimeout(() => onDone(true), 1400);
+      doneTimer.current = window.setTimeout(() => onDone(true), 1400);
     } else if (result.invalid) {
       setError(result.error ?? "Check your details.");
       setStage("details");
@@ -160,6 +167,7 @@ export function CheckInnPay({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
+        e.stopPropagation();
         escape.current();
       } else if (e.key === "Tab") {
         const list = focusables();

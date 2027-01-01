@@ -12,6 +12,7 @@ export default async function VerifyPage() {
   const p = await getPending("user");
   if (!p) redirect("/login");
   const who = await accountContact("user", p.id);
+  if (!who) redirect("/login");
   const passed = p.stage === "passed";
   const email = passed ? p.via === "email" : p.stage === "email";
 

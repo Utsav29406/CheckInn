@@ -15,6 +15,8 @@ export function SlideToBook({ label, disabled, busy }: { label: string; disabled
   const [done, setDone] = useState(false);
   const drag = useRef<{ start: number; max: number } | null>(null);
   const wasBusy = useRef(false);
+  const submitTimer = useRef<number | null>(null);
+  const resetTimer = useRef<number | null>(null);
   // Set by a real drag, so the click that follows it doesn't also count as a tap.
   const dragged = useRef(false);
 
@@ -25,8 +27,19 @@ export function SlideToBook({ label, disabled, busy }: { label: string; disabled
     setDone(false);
   };
 
+  useEffect(() => {
+    return () => {
+      if (submitTimer.current !== null) clearTimeout(submitTimer.current);
+      if (resetTimer.current !== null) clearTimeout(resetTimer.current);
+    };
+  }, []);
+
   // The booking came back (an error, a full slot, or a payment window that was closed): slide back.
   useEffect(() => {
+    if (busy && resetTimer.current !== null) {
+      clearTimeout(resetTimer.current);
+      resetTimer.current = null;
+    }
     if (wasBusy.current && !busy) back();
     wasBusy.current = busy;
   }, [busy]);
@@ -43,7 +56,21 @@ export function SlideToBook({ label, disabled, busy }: { label: string; disabled
     setDone(true);
     navigator.vibrate?.(10);
     // Let the tick show for a moment before the page moves on.
-    window.setTimeout(() => form.requestSubmit(), 180);
+    if (submitTimer.current !== null) clearTimeout(submitTimer.current);
+    submitTimer.current = window.setTimeout(() => {
+      submitTimer.current = null;
+      if (!form.checkValidity()) {
+        form.reportValidity();
+        return back();
+      }
+      form.requestSubmit();
+      // Safety net: if submission was blocked before flipping busy, unlock the slider.
+      if (resetTimer.current !== null) clearTimeout(resetTimer.current);
+      resetTimer.current = window.setTimeout(() => {
+        resetTimer.current = null;
+        if (!wasBusy.current) back();
+      }, 1500);
+    }, 180);
   };
 
   const locked = disabled || busy || done;

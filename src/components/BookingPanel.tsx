@@ -29,7 +29,12 @@ export function BookingPanel(form: Props) {
     if (!open || !isPhone) return;
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      // Don't close the sheet behind another open modal dialog (e.g. CheckInn Pay).
+      if (document.querySelector('[role="dialog"][aria-modal="true"]')) return;
+      setOpen(false);
+    };
     window.addEventListener("keydown", onKey);
     // Move focus into the sheet (its close button) for keyboard and screen-reader users, and back to the bar after.
     sheet.current?.querySelector<HTMLElement>("button[aria-label='Close']")?.focus({ preventScroll: true });
