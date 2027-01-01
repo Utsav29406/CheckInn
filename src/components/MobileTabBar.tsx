@@ -26,7 +26,7 @@ type Drag = { id: number; startX: number; grip: number; left: number; w: number;
  * The cover can be dragged along the bar with a finger: it lifts out of the bar, follows the finger, stretches with
  * speed, and on release snaps to the nearest tab and opens it. A tap still works as before.
  * iPhone extras: while dragged the lens leans in 3D the way it moves (faster = more), showing the side of the glass, and
- * rocks back flat on release.
+ * rocks back flat on release. The bar's thick glass rim bends the page passing under it (.tab-refr).
  */
 export function MobileTabBar({ initial }: { initial?: string }) {
   const pathname = usePathname();
@@ -112,6 +112,155 @@ export function MobileTabBar({ initial }: { initial?: string }) {
       removeEventListener("pointercancel", up);
     };
   }, [pressed]);
+
+  // iPhone: the bar's thick glass edge bends what passes under it, like the edge of a glass block. iPhone Safari can't
+  // bend the backdrop itself, so the rim is made of thin rings, each a band a little further in, each holding a copy of
+  // the page behind (main and footer). Outer rings zoom their copy more, so at the edge the page is pulled inwards and
+  // looks bent. The middle of the bar holds no copy: there the real page shows through the clear glass. The copies
+  // follow the scroll and are made again when the page changes.
+  const refr = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const host = refr.current;
+    const bar = nav.current;
+    if (!host || !bar || hidden || document.documentElement.dataset.os !== "ios") return;
+    // Many thin rings, each zoomed only a little more than the next, so the bend is smooth instead of stepped.
+    const N = 9;
+    const STEP = 1.2;
+    const Z_OUT = 1.04;
+    let layers: HTMLElement[] = [];
+    let raf = 0;
+    let rebuild = 0;
+    let builtAt = 0; // scroll position the copies were made for
+    const reach = () => innerHeight * 0.9; // how far above and below the bar the copies hold real content
+    const follow = () => {
+      raf = 0;
+      const y = `translate3d(0,${-scrollY}px,0)`;
+      for (const l of layers) l.style.transform = y;
+    };
+    /*
+     * The copies only hold what can pass under the bar soon (a screenful above and below it), each piece placed
+     * exactly where it is on the page; containers that reach further only bring their own box (background, border).
+     * A long list (Explore has hundreds of cards) then costs a few cards instead of the whole page six times over,
+     * which froze iPhones for seconds.
+     */
+    const INHERIT = ["color", "fontFamily", "fontSize", "fontWeight", "fontStyle", "lineHeight", "letterSpacing", "textAlign", "whiteSpace", "textTransform"] as const;
+    const collect = (o: Element, lo: number, hi: number, out: [Element, boolean][]) => {
+      for (const oe of o.children) {
+        const cs = getComputedStyle(oe);
+        if (cs.display === "none" || cs.position === "fixed" || oe.matches("script, video, iframe, template")) continue;
+        const b = oe.getBoundingClientRect();
+        if (!b.width && !b.height) {
+          collect(oe, lo, hi, out); // a wrapper without a box of its own
+          continue;
+        }
+        const top = b.top + scrollY;
+        const bottom = b.bottom + scrollY;
+        if (bottom < lo || top > hi) continue;
+        const whole = (top >= lo && bottom <= hi) || !oe.childElementCount || oe instanceof SVGElement || cs.display.startsWith("inline");
+        out.push([oe, whole]);
+        if (!whole) collect(oe, lo, hi, out);
+      }
+    };
+    const place = (e: Element, deep: boolean) => {
+      const b = e.getBoundingClientRect();
+      const c = e.cloneNode(deep) as HTMLElement;
+      c.removeAttribute("id");
+      if (deep) {
+        c.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+        c.querySelectorAll("img").forEach((i) => i.setAttribute("loading", "eager"));
+        c.querySelectorAll("script, video, iframe").forEach((n) => n.remove());
+      }
+      Object.assign(c.style, { position: "relative", inset: "auto", margin: "0", width: "100%", height: "100%", boxSizing: "border-box", transform: "none", translate: "none", rotate: "none", scale: "none" });
+      // The holder stands in for the parent: what the piece would inherit from it (text colour, font).
+      const holder = document.createElement("div");
+      const ps = getComputedStyle(e.parentElement ?? e);
+      for (const k of INHERIT) holder.style[k] = ps[k];
+      Object.assign(holder.style, { position: "absolute", left: `${b.left}px`, top: `${b.top + scrollY}px`, width: `${b.width}px`, height: `${b.height}px` });
+      holder.append(c);
+      return holder;
+    };
+    const build = () => {
+      rebuild = 0;
+      const r = bar.getBoundingClientRect();
+      if (!r.width) return;
+      const parts = [document.querySelector<HTMLElement>("body > main"), document.querySelector<HTMLElement>("body > footer")].filter(
+        (e): e is HTMLElement => !!e && e.offsetHeight > 0,
+      );
+      // One copy of what's near the bar, laid out where it really is on the page; each ring gets its own clone of it.
+      const page = document.createElement("div");
+      builtAt = scrollY;
+      const lo = scrollY + r.top - reach();
+      const hi = scrollY + r.bottom + reach();
+      const pieces: [Element, boolean][] = [];
+      for (const el of parts) collect(el, lo, hi, pieces);
+      for (const [e, whole] of pieces) page.append(place(e, whole));
+      const bg = getComputedStyle(document.body).backgroundColor;
+      host.textContent = "";
+      layers = [];
+      for (let k = 0; k < N; k++) {
+        const ring = document.createElement("span");
+        const e = k * STEP;
+        // Non-overlapping rings with a smooth falloff into the real page so no inner seam shows.
+        Object.assign(ring.style, { inset: `${e}px`, padding: `${STEP}px`, background: bg, opacity: Math.pow(1 - k / N, 1.5).toFixed(3) });
+        const t = (N - 1 - k) / (N - 1);
+        const z = 1 + (Z_OUT - 1) * t * t;
+        const cp = document.createElement("span");
+        cp.style.transformOrigin = `${r.left + r.width / 2}px ${r.top + r.height / 2}px`;
+        cp.style.transform = `translate(${-(r.left + e)}px,${-(r.top + e)}px) scale(${z.toFixed(4)})`;
+        const inner = page.cloneNode(true) as HTMLElement;
+        inner.style.transform = `translate3d(0,${-builtAt}px,0)`; // set here, not by reading the scroll after the copies go in (that forced a layout)
+        cp.append(inner);
+        ring.append(cp);
+        host.append(ring);
+        layers.push(inner);
+      }
+      // The page scrolled while the copies were being made: catch up on the next frame.
+      if (!raf) raf = requestAnimationFrame(follow);
+    };
+    // At most one rebuild waiting at a time, so a page that keeps changing still gets fresh copies.
+    const later = (ms: number) => {
+      if (!rebuild) rebuild = window.setTimeout(build, ms);
+    };
+    let settle = 0;
+    const onScroll = () => {
+      if (!raf) raf = requestAnimationFrame(follow);
+      // Scrolled well away from where the copies were made: make them again for here, once the scroll slows.
+      if (Math.abs(scrollY - builtAt) > reach() * 0.5) later(150);
+      // The scroll stopped: make them again so they match what is under the bar now (cards that slid in on the way).
+      clearTimeout(settle);
+      settle = window.setTimeout(() => later(0), 220);
+    };
+    later(350);
+    addEventListener("scroll", onScroll, { passive: true });
+    const onResize = () => later(250);
+    addEventListener("resize", onResize);
+    // The page changed (data arrived, a list grew, a picture loaded): make the copies again, once it settles.
+    const mo = new MutationObserver(() => later(400));
+    const main = document.querySelector("body > main");
+    if (main) mo.observe(main, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "src"] });
+    // Cards slide and fade in: the copies were measured mid-way, so make them again once each animation ends.
+    const moved = () => later(300);
+    main?.addEventListener("animationend", moved);
+    main?.addEventListener("transitionend", moved);
+    // Web fonts arriving change the layout of the text: make the copies again once they're in.
+    let live = true;
+    document.fonts?.ready.then(() => live && later(50));
+    const theme = new MutationObserver(() => later(50));
+    theme.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => {
+      clearTimeout(rebuild);
+      clearTimeout(settle);
+      live = false;
+      cancelAnimationFrame(raf);
+      main?.removeEventListener("animationend", moved);
+      main?.removeEventListener("transitionend", moved);
+      removeEventListener("scroll", onScroll);
+      removeEventListener("resize", onResize);
+      mo.disconnect();
+      theme.disconnect();
+      host.textContent = "";
+    };
+  }, [pathname, hidden]);
 
   // ---- iPhone: drag the cover with a finger ----
   const onDown = (e: React.PointerEvent<HTMLElement>) => {
@@ -252,6 +401,8 @@ export function MobileTabBar({ initial }: { initial?: string }) {
           "ios:mx-5 ios:mb-[max(0.5rem,calc(env(safe-area-inset-bottom)-0.75rem))] ios:h-16 ios:touch-none ios:rounded-full ios:p-1",
         ].join(" ")}
       >
+        {/* iPhone: the bending glass rim (rings made by the effect above) */}
+        <span ref={refr} aria-hidden inert className="tab-refr" />
         {/* The track the cover moves along (the bar minus its padding on iPhone). */}
         <span ref={track} aria-hidden className="pointer-events-none absolute inset-0 ios:inset-1" />
         {/* The sliding pill: one quarter of the bar wide, moved a whole tab at a time. */}
